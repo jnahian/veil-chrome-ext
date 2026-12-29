@@ -95,6 +95,7 @@ li.rule {
 }
 li.rule + li.rule { border-top: 1px solid rgba(201,207,220,.55); }
 li.rule.off .badge, li.rule.off .body { opacity: .45; }
+li.rule.broken .meta, .tool.again { color: var(--rose); }
 
 .badge {
   width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
