@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import ChromeIcon from '../components/ChromeIcon.astro';
-import { REPO, DOWNLOAD, base } from '../links';
+import { REPO, DOWNLOAD, INSTALL, base } from '../links';
 import manifest from '../../../extension/manifest.json';
 import shotPanel from '../../../store/assets/screenshot-4-panel.png';
 import shotRules from '../../../store/assets/screenshot-5-rules.png';
@@ -214,7 +214,7 @@ const link = 'font-semibold text-brand underline underline-offset-3 hover:text-b
             visit. Nothing leaves your browser.
           </p>
           <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <a href={DOWNLOAD} target="_blank" rel="noopener" class={primaryOnDark}>
+            <a href={INSTALL} target="_blank" rel="noopener" class={primaryOnDark}>
               <ChromeIcon />
               Add to Chrome, it’s free
             </a>
@@ -547,7 +547,7 @@ const link = 'font-semibold text-brand underline underline-offset-3 hover:text-b
           }
         </ol>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-          <a href={DOWNLOAD} target="_blank" rel="noopener" class={primaryOnDark}>Add to Chrome, it’s free</a>
+          <a href={INSTALL} target="_blank" rel="noopener" class={primaryOnDark}>Add to Chrome, it’s free</a>
           <span class="text-[15px] text-white/70">Chrome keeps Veil up to date on its own.</span>
         </div>
       </div>

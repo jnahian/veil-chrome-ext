@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import icon from '../../../extension/icons/icon128.png';
 import ChromeIcon from './ChromeIcon.astro';
-import { REPO, DOWNLOAD, base } from '../links';
+import { REPO, INSTALL, base } from '../links';
 
 const path = Astro.url.pathname;
 const links = [
@@ -40,7 +40,7 @@ const current = (href: string) => (path.startsWith(href) ? 'page' : undefined);
       </a>
     </div>
     <a
-      href={DOWNLOAD}
+      href={INSTALL}
       target="_blank"
       rel="noopener"
       class="ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] font-semibold whitespace-nowrap text-deep transition-colors hover:bg-brand-light focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-white motion-reduce:transition-none lg:ml-0"

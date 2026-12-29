@@ -1,0 +1,3 @@
+# Short install link. The UTM values show up in the Chrome Web Store developer dashboard.
+# For another channel, add a line such as /install/github with its own utm_source.
+/install https://chromewebstore.google.com/detail/veil-hide-blur-rewrite/mmgidjpigbhdkdnmjhcbjhlbfhecddkc?utm_source=veil-site&utm_medium=shortlink&utm_campaign=install 302
