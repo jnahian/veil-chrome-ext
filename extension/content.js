@@ -34,6 +34,23 @@
   const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
   const pageKey = () => (IN_FRAME ? topPage : location.origin + location.pathname);
+  // A path pattern such as /customers/*, where * stands for any text inside one path segment.
+  const pathMatches = (pattern, key) => {
+    let path;
+    try { path = new URL(key).pathname; } catch { return false; }
+    const escaped = pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+    return new RegExp(`^${escaped.join('[^/]*')}$`).test(path);
+  };
+  // The page's path with its ID-like segments as *, or with * for the last segment when none looks like an ID.
+  const suggestPattern = (key) => {
+    let segs;
+    try { segs = new URL(key).pathname.split('/'); } catch { return '/'; }
+    const idLike = (s) => /^\d+$/.test(s) || /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s) || (s.length >= 12 && /\d/.test(s) && /^[\w-]+$/.test(s));
+    const out = segs.map((s) => (idLike(s) ? '*' : s));
+    if (!out.includes('*') && out.length > 2 && out[out.length - 1]) out[out.length - 1] = '*';
+    return out.join('/');
+  };
+  const appliesOn = (r, pk) => r.scope === 'site' || (r.scope === 'pattern' ? pathMatches(r.pattern || '', pk) : r.page === pk);
   const alive = () => {
     try { return !!chrome.runtime?.id; } catch { return false; }
   };
@@ -139,7 +156,7 @@
   function pageRules() {
     if (paused) return [];
     const pk = pageKey();
-    return rules.filter((r) => r.enabled !== false && (r.scope === 'site' || r.page === pk));
+    return rules.filter((r) => r.enabled !== false && appliesOn(r, pk));
   }
 
   function activeRules() {
@@ -325,8 +342,12 @@
 
     .row { display: flex; gap: 6px; align-items: center; }
     .seg { display: flex; padding: 3px; border-radius: 10px; background: rgba(30,35,64,.06); flex: 1; }
-    .seg button { flex: 1; padding: 5px 6px; border-radius: 7px; font-size: 12px; color: #6A7190; }
+    .seg button { flex: 1; padding: 5px 2px; white-space: nowrap; border-radius: 7px; font-size: 12px; color: #6A7190; }
     .seg button[aria-pressed="true"] { background: #fff; color: #1E2340; font-weight: 600; box-shadow: 0 1px 2px rgba(30,35,64,.15); }
+
+    .pattern { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 9px; border-radius: 9px; font: inherit; font-size: 12px;
+      color: #1E2340; background: #fff; border: 1px solid rgba(201,207,220,.8); }
+    .pattern[hidden] { display: none; }
 
     .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
     .act { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 4px 9px;
@@ -571,6 +592,7 @@
   // ---------------------------------------------------------------------------
   let panelTarget = null;
   let panelStack = [];
+  let panelPattern = '';
   let preview = null;
 
   const PANEL_HTML = `
@@ -582,9 +604,11 @@
     <div class="row">
       <div class="seg" role="group" aria-label="Where this applies">
         <button type="button" data-scope="page">This page</button>
+        <button type="button" data-scope="pattern">Similar pages</button>
         <button type="button" data-scope="site">Whole site</button>
       </div>
     </div>
+    <input class="pattern" type="text" data-pattern aria-label="Path pattern" title="Applies on every page whose path matches. * stands for any text between two slashes." spellcheck="false" hidden>
     <div class="actions">
       <button type="button" class="act" data-act="text">${ICONS.text}Replace text</button>
       <button type="button" class="act" data-act="blur">${ICONS.blur}Blur</button>
@@ -609,7 +633,7 @@
     stopPicker();
     cancelEdit();
     clearPreview();
-    if (!keepStack) panelStack = [];
+    if (!keepStack) { panelStack = []; panelPattern = suggestPattern(pageKey()); }
     panelTarget = el;
     ensureUI();
     const p = $('.panel');
@@ -627,8 +651,13 @@
         defaultScope = b.dataset.scope;
         chrome.storage.local.set({ defaultScope }).catch(() => {});
         syncScope(p);
+        placeNear(p, el);
       };
     });
+    const pattern = p.querySelector('[data-pattern]');
+    pattern.value = panelPattern;
+    pattern.oninput = () => { panelPattern = pattern.value.trim() || suggestPattern(pageKey()); };
+    EDIT_KEYS.forEach((t) => pattern.addEventListener(t, (e) => e.stopPropagation()));
 
     const showSub = (name) => {
       p.querySelectorAll('[data-sub]').forEach((s) => { s.hidden = s.dataset.sub !== name; });
@@ -682,6 +711,7 @@
 
   function syncScope(p) {
     p.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scope === defaultScope)));
+    p.querySelector('[data-pattern]').hidden = defaultScope !== 'pattern';
   }
 
   function closePanel() {
@@ -726,6 +756,7 @@
       fingerprint: fingerprint ?? norm(el.textContent).slice(0, 80),
       label: describe(el),
       scope: defaultScope,
+      pattern: defaultScope === 'pattern' ? panelPattern : undefined,
       page: pageKey(),
       frame: FRAME,
       enabled: true,
@@ -841,7 +872,7 @@
     if (i < 0) {
       i = list.findIndex((r) =>
         r.selector === rule.selector && r.action === rule.action && r.scope === rule.scope && r.frame === rule.frame &&
-        (r.scope === 'site' || r.page === rule.page));
+        (r.scope === 'site' || (r.scope === 'pattern' ? r.pattern === rule.pattern : r.page === rule.page)));
     }
     if (i >= 0) {
       rule = { ...list[i], ...rule, id: list[i].id };

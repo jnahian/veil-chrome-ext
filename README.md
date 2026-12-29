@@ -32,7 +32,8 @@ While picking:
 
 After you select an element, a panel appears.
 
-- **This page / Whole site** sets where the change applies. Veil remembers your last choice.
+- **This page / Similar pages / Whole site** sets where the change applies. Veil remembers your last choice.
+- **Similar pages** applies the change on every page whose path matches a pattern, such as `/customers/*`. Veil suggests a pattern from the current address, with `*` in place of parts that look like IDs, and you can edit it. A `*` stands for any text between two slashes, so `/customers/*` matches `/customers/123` but not `/customers/123/orders`.
 - **Replace text** makes the element editable in place, so it keeps the site's font, size and color. Press Enter to save, Shift+Enter for a new line, and Esc to cancel.
 - **Blur** shows a live preview. You can adjust the strength, and optionally have the element show clearly while you hover over it.
 - **Hide** offers two modes. "Keep the space" leaves a blank gap. "Remove from the layout" lets the page close up around it.
@@ -94,7 +95,7 @@ Veil skips version numbers, years, percentages and phone numbers. It also skips 
 
 ## Popup
 
-The popup lists the site's rules in three groups: this page, the whole site, and other pages on the site. For each rule you can:
+The popup lists the site's rules in four groups: this page, similar pages (rules whose pattern matches this page), the whole site, and other pages on the site. For each rule you can:
 
 - Turn it on or off.
 - Jump to the element on the page.
@@ -108,7 +109,7 @@ You can change shortcuts at `chrome://extensions/shortcuts`.
 
 ## How it works
 
-- Rules are stored in `chrome.storage.local`, grouped by hostname. Page-scoped rules match on origin + path and ignore the query string and hash.
+- Rules are stored in `chrome.storage.local`, grouped by hostname. Page-scoped rules match on origin + path and ignore the query string and hash. Pattern-scoped rules match on the path only.
 - Veil runs in every frame of a page. Rules made inside an iframe are stored with the rules of the top-level page, and record the iframe's address so they apply only there.
 - Blur and hide are CSS injected at `document_start`, which avoids a flash of the original content in most cases.
 - Text replacement runs in JavaScript. A MutationObserver re-applies it when the page re-renders (React, Vue and similar frameworks), and it also handles in-app navigation on single-page sites.
