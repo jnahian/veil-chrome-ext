@@ -42,7 +42,7 @@ const hideUnreleased = {
   },
 };
 
-// Served by GitHub Pages at the custom domain https://veil-ce.jnahian.me/
+// Served by Cloudflare (wrangler.jsonc) at the custom domain https://veil-ce.jnahian.me/
 export default defineConfig({
   site: 'https://veil-ce.jnahian.me',
   integrations: [sitemap()],

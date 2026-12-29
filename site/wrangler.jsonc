@@ -1,0 +1,7 @@
+// Cloudflare Workers static assets: serves the built site at https://veil-ce.jnahian.me/
+{
+  "name": "veil-site",
+  "compatibility_date": "2026-12-29",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "veil-ce.jnahian.me", "custom_domain": true }]
+}
