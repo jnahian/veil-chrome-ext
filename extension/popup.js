@@ -73,7 +73,8 @@ function row(r, live) {
   else if (!live) {
     try { path = new URL(r.page).pathname; } catch {}
   }
-  meta.textContent = path ? `${r.label} on ${path}` : r.label;
+  const what = r.all ? `All like ${r.label}` : r.label;
+  meta.textContent = path ? `${what} on ${path}` : what;
   meta.title = r.selector;
   body.append(title, meta);
 

@@ -38,6 +38,7 @@ After you select an element, a panel appears.
 - **Blur** shows a live preview. You can adjust the strength, and optionally have the element show clearly while you hover over it.
 - **Hide** offers two modes. "Keep the space" leaves a blank gap. "Remove from the layout" lets the page close up around it.
 - **Select parent / Select child** adjusts your selection without restarting the picker.
+- **All N elements like this** appears when the element repeats, such as a cell in a table row or a price on a card. Turn it on to apply the change to the same element in every row or card with one rule. Veil outlines every match first. The rule also covers rows that load later, and it keeps working when the list changes order.
 
 Every save shows an **Undo** button for 5 seconds.
 
@@ -122,7 +123,7 @@ You can change shortcuts at `chrome://extensions/shortcuts`.
 ## Known limits
 
 - **Rules can break when a site changes.** A redesign can make a selector stop matching. The text fallback recovers many of these cases, but not elements without text, such as images.
-- **Lists that reorder can misfire.** A selector like "the 2nd card" may land on a different item when the list order changes.
+- **Lists that reorder can misfire.** A selector like "the 2nd card" may land on a different item when the list order changes. To cover the same element in every item, use **All N elements like this**.
 - **Replaced text is visual only.** The original can still reach the site's own scripts, and it can reappear briefly before Veil re-applies. Before you share your screen, open the pages you plan to show so Veil has already covered them.
 - **Replacing text on framework-rendered elements can occasionally break that part of the page**, because the framework expects the nodes it created. If this happens, delete the rule, or choose a smaller element that contains only text.
 - **Some iframes are not supported.** Veil works inside iframes that load their own address, but not inside blank or `srcdoc` iframes that the page fills in itself.
