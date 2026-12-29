@@ -6,6 +6,7 @@ const ICONS = {
   hide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c5 0 9 5 10 7a17 17 0 0 1-3 3.8M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2 5 7 10 7 1.8 0 3.4-.6 4.8-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
   locate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  again: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
 };
 
@@ -13,6 +14,13 @@ let tab;
 let url;
 let KEY;
 let pageKey;
+let found = null; // ids of the rules that found an element on the page, when the page reports them
+
+async function loadHealth() {
+  const h = await chrome.runtime.sendMessage({ type: 'veil:healthOf', tabId: tab.id }).catch(() => null);
+  found = h?.n ? new Set(h.found) : null;
+  render();
+}
 let rules = [];
 let money = null; // sensitive data configuration for this site
 
@@ -53,8 +61,9 @@ function describeRule(r) {
 }
 
 function row(r, live) {
+  const broken = live && !!found && r.enabled !== false && !found.has(r.id);
   const li = document.createElement('li');
-  li.className = 'rule' + (r.enabled === false ? ' off' : '');
+  li.className = 'rule' + (r.enabled === false ? ' off' : '') + (broken ? ' broken' : '');
 
   const badge = document.createElement('span');
   badge.className = `badge ${r.action}`;
@@ -74,7 +83,7 @@ function row(r, live) {
     try { path = new URL(r.page).pathname; } catch {}
   }
   const what = r.all ? `All like ${r.label}` : r.label;
-  meta.textContent = path ? `${what} on ${path}` : what;
+  meta.textContent = broken ? 'Not found on this page' : path ? `${what} on ${path}` : what;
   meta.title = r.selector;
   body.append(title, meta);
 
@@ -95,7 +104,23 @@ function row(r, live) {
   sw.append(input, track);
   tools.append(sw);
 
-  if (live) {
+  if (broken) {
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'tool again';
+    again.title = 'Pick again';
+    again.setAttribute('aria-label', 'Pick again');
+    again.innerHTML = ICONS.again;
+    again.onclick = async () => {
+      try {
+        await send({ type: 'veil:pick', retarget: r.id });
+        window.close();
+      } catch {
+        toast('Reload the page, then try again');
+      }
+    };
+    tools.append(again);
+  } else if (live) {
     const loc = document.createElement('button');
     loc.type = 'button';
     loc.className = 'tool';
@@ -244,11 +269,13 @@ async function init() {
   pageKey = url.origin + url.pathname;
   rules = (await chrome.storage.local.get(KEY))[KEY] || [];
   render();
+  loadHealth();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && KEY in changes) {
       rules = changes[KEY].newValue || [];
       render();
+      setTimeout(loadHealth, 300); // after the page has applied the change
     }
     if (area === 'local' && 'paused' in changes) {
       $('#active').checked = !changes.paused.newValue;

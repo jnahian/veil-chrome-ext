@@ -35,6 +35,7 @@ function popupHtml(state) {
     const chrome = {
       tabs: { query: async () => [{ id: 1, url: 'https://lumenbooks.example/overview' }], sendMessage: async () => true },
       scripting: { executeScript: async () => {} },
+      runtime: { sendMessage: async () => null },
       commands: { getAll: async () => [
         { name: 'start-picker', shortcut: '⌥⇧V' }, { name: 'toggle-money-reveal', shortcut: '⌥⇧M' },
       ] },

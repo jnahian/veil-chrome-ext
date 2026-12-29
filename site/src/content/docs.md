@@ -106,6 +106,8 @@ The popup lists the current site's rules in four groups: this page, similar page
 
 The switch in the popup header pauses all of Veil's changes. **Alt+Shift+X** does the same.
 
+A rule that finds no element on the current page shows **Not found on this page**, and the number on the toolbar icon changes to a red **!**. This happens when the site changed, or when the element is not on the page yet. Click **Pick again** on the rule, then click the element: the rule keeps its action and settings and moves to that element.
+
 ### Back up and move your rules
 
 **Export** saves all your rules to a JSON file. **Import** adds the rules from a file to your existing ones and never overwrites them.
@@ -131,7 +133,7 @@ To change them, open `chrome://extensions/shortcuts`.
 - **Veil hides data on screen only.** The page's own scripts can still read the original data, including text you replaced.
 - **Veil cannot reach some content:** charts drawn on a `<canvas>`, images, other sites' shadow DOM components, blank or `srcdoc` iframes that the page fills in itself, and text with a gradient fill.
 - **Numbers without a currency** are not caught unless you turn on the plain-number setting.
-- **Rules can break when a site changes.** A redesign can make a selector stop matching. Veil also stores the start of the element's text as a fallback, which recovers many of these cases, but not elements without text, such as images.
+- **Rules can break when a site changes.** A redesign can make a selector stop matching. Veil also stores the start of the element's text as a fallback, which recovers many of these cases, but not elements without text, such as images. The toolbar icon and the popup show when a rule found nothing.
 - **Lists that reorder can misfire.** A rule for "the 2nd card" may land on a different item when the order changes. To cover the same element in every item, use **All N elements like this**.
 - **Replacing text on framework-rendered elements can occasionally break that part of the page.** If this happens, delete the rule, or pick a smaller element that contains only text.
 - **Some pages are off limits.** Chrome blocks extensions on `chrome://` pages and on the Chrome Web Store.

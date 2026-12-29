@@ -104,6 +104,8 @@ The popup lists the site's rules in four groups: this page, similar pages (rules
 
 The switch in the header pauses everything. **Alt+Shift+X** does the same thing.
 
+A rule that finds no element on the current page shows **Not found on this page**, and the number on the toolbar icon changes to a red **!**. This happens when the site changed, or when the element is not on the page yet. Click **Pick again** on the rule, then click the element: the rule keeps its action and settings and moves to that element.
+
 **Export** and **Import** back up all rules as JSON. Importing merges with your existing rules and never overwrites them.
 
 You can change shortcuts at `chrome://extensions/shortcuts`.
@@ -122,7 +124,7 @@ You can change shortcuts at `chrome://extensions/shortcuts`.
 
 ## Known limits
 
-- **Rules can break when a site changes.** A redesign can make a selector stop matching. The text fallback recovers many of these cases, but not elements without text, such as images.
+- **Rules can break when a site changes.** A redesign can make a selector stop matching. The text fallback recovers many of these cases, but not elements without text, such as images. The toolbar icon and the popup show when a rule found nothing.
 - **Lists that reorder can misfire.** A selector like "the 2nd card" may land on a different item when the list order changes. To cover the same element in every item, use **All N elements like this**.
 - **Replaced text is visual only.** The original can still reach the site's own scripts, and it can reappear briefly before Veil re-applies. Before you share your screen, open the pages you plan to show so Veil has already covered them.
 - **Replacing text on framework-rendered elements can occasionally break that part of the page**, because the framework expects the nodes it created. If this happens, delete the rule, or choose a smaller element that contains only text.

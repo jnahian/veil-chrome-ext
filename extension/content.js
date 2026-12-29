@@ -58,6 +58,31 @@
   };
   window.__veilAlive = alive;
 
+  // Rule health: which of this frame's rules found an element. The background
+  // reads it from every frame for the toolbar badge and the popup. Until the
+  // page has settled, every rule counts as found, so a page that is still
+  // loading shows no warning.
+  let found = new Set();
+  let healthSettled = false;
+  let healthTimer = null;
+  window.__veilHealth = () => ({
+    n: IN_FRAME ? null : pageRules().length,
+    found: healthSettled ? [...found] : activeRules().map((r) => r.id),
+  });
+  function setFound(next) {
+    const changed = next.size !== found.size || [...next].some((id) => !found.has(id));
+    found = next;
+    if (!changed && (healthSettled || healthTimer)) return;
+    clearTimeout(healthTimer);
+    healthTimer = setTimeout(() => {
+      healthTimer = null;
+      healthSettled = true;
+      if (alive()) {
+        try { chrome.runtime.sendMessage({ type: 'veil:health' }).catch(() => {}); } catch {}
+      }
+    }, 1000);
+  }
+
   // ---------------------------------------------------------------------------
   // Selector generation
   // ---------------------------------------------------------------------------
@@ -262,12 +287,16 @@
   function applyDom() {
     const act = activeRules();
 
+    const ok = new Set(); // rules that found an element
+
     // Blur/hide: mark fallback matches so the CSS attribute rule catches them.
     const marks = new Map();
     for (const r of act) {
-      if (r.action === 'text' || queryFirst(r.selector)) continue;
+      if (r.action === 'text') continue;
+      if (queryFirst(r.selector)) { ok.add(r.id); continue; }
       const el = byFingerprint(r);
       if (!el) continue;
+      ok.add(r.id);
       if (!marks.has(el)) marks.set(el, []);
       marks.get(el).push(r.id);
     }
@@ -294,6 +323,7 @@
         textApplied.delete(r.id);
         rec = null;
       }
+      if (el) ok.add(r.id);
       if (!el || (editing && editing.el === el)) continue;
       if (!rec) {
         rec = { el, original: el.innerHTML, lastTC: null, text: null };
@@ -318,6 +348,7 @@
       if (r.action !== 'text' || !r.all) continue;
       for (const el of queryAll(r.selector)) {
         keep.add(el);
+        ok.add(r.id);
         if (editing && editing.el === el) continue;
         let rec = groupText.get(el);
         if (!rec) {
@@ -337,6 +368,7 @@
         groupText.delete(el);
       }
     }
+    setFound(ok);
   }
 
   function applyAll() {
@@ -568,18 +600,21 @@
   let downStack = [];
   const BLOCKED = ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup', 'auxclick', 'contextmenu', 'touchstart'];
 
-  function startPicker() {
+  // With the id of a rule, the picked element becomes that rule's element.
+  let retargetId = null;
+  function startPicker(retarget) {
     if (picking) return;
     closePanel();
     cancelEdit();
     ensureUI();
     ensureStyles();
     picking = true;
+    retargetId = retarget || null;
     hovered = null;
     pointerEl = null;
     downStack = [];
     document.documentElement.classList.add('veil-picking');
-    if (!IN_FRAME) showHint('Click an element to select it', '<kbd>↑</kbd> <kbd>↓</kbd> parent or child, <kbd>Enter</kbd> select, <kbd>Esc</kbd> cancel');
+    if (!IN_FRAME) showHint(retargetId ? 'Click the element for this rule' : 'Click an element to select it', '<kbd>↑</kbd> <kbd>↓</kbd> parent or child, <kbd>Enter</kbd> select, <kbd>Esc</kbd> cancel');
     addEventListener('mousemove', onPickMove, true);
     addEventListener('mouseout', onPickOut, true);
     for (const t of BLOCKED) addEventListener(t, onPickBlock, { capture: true, passive: false });
@@ -590,6 +625,7 @@
   function stopPicker(relay = true) {
     if (!picking) return;
     picking = false;
+    retargetId = null;
     if (relay && alive()) {
       try { chrome.runtime.sendMessage({ type: 'veil:stopPick' }).catch(() => {}); } catch {}
     }
@@ -702,7 +738,9 @@
     </div>`;
 
   function openPanel(el, keepStack = false) {
+    const old = rules.find((r) => r.id === retargetId);
     stopPicker();
+    if (old) return retargetRule(old, el);
     cancelEdit();
     clearPreview();
     if (!keepStack) { panelStack = []; panelPattern = suggestPattern(pageKey()); }
@@ -985,6 +1023,20 @@
       await chrome.storage.local.set({ [KEY]: snapshot });
     });
     return rule.id;
+  }
+
+  // Points a rule at another element and keeps its action and settings.
+  function retargetRule(old, el) {
+    const group = old.all ? groupSelector(el) : null;
+    return saveRule({
+      ...old,
+      selector: group || buildSelector(el),
+      all: group ? true : undefined,
+      tag: el.tagName.toLowerCase(),
+      fingerprint: group ? '' : norm(el.textContent).slice(0, 80),
+      label: describe(el),
+      frame: FRAME,
+    }, 'Rule updated');
   }
 
   function findElementForRule(r) {
@@ -1329,7 +1381,7 @@ input[${MATTR}]{${input}}`;
         reply(true);
         break;
       case 'veil:pick':
-        startPicker();
+        startPicker(msg.retarget);
         reply(true);
         break;
       case 'veil:pickContext':

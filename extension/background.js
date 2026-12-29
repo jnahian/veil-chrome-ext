@@ -48,6 +48,31 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   }
 });
 
+// Rule health for a tab: how many rules apply to the page, and which of them
+// found an element, as every frame of the tab reports it.
+async function health(tabId) {
+  const frames = await chrome.scripting
+    .executeScript({ target: { tabId, allFrames: true }, func: () => window.__veilHealth?.() })
+    .catch(() => []);
+  let n = 0;
+  const found = new Set();
+  for (const { result } of frames) {
+    if (!result) continue;
+    if (result.n != null) n = result.n;
+    for (const id of result.found) found.add(id);
+  }
+  return { n, found: [...found] };
+}
+
+// The badge shows the number of rules for the page, or "!" when one of them found no element.
+async function setBadge(tabId) {
+  const { n, found } = await health(tabId);
+  const broken = found.length < n;
+  chrome.action.setBadgeText({ tabId, text: broken ? '!' : n ? String(n) : '' }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ tabId, color: broken ? '#C23A4B' : '#0F766E' }).catch(() => {});
+  chrome.action.setBadgeTextColor?.({ tabId, color: '#FFFFFF' })?.catch?.(() => {});
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Frames can't read the top page's address, so they ask for it here.
   if (msg?.type === 'veil:topUrl') reply(sender.tab?.url);
@@ -55,10 +80,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if ((msg?.type === 'veil:stopPick' || msg?.type === 'veil:navigated') && sender.tab?.id != null) {
     chrome.tabs.sendMessage(sender.tab.id, msg).catch(() => {});
   }
-  if (msg?.type === 'veil:count' && sender.tab?.id != null) {
-    const tabId = sender.tab.id;
-    chrome.action.setBadgeText({ tabId, text: msg.n ? String(msg.n) : '' }).catch(() => {});
-    chrome.action.setBadgeBackgroundColor({ tabId, color: '#0F766E' }).catch(() => {});
-    chrome.action.setBadgeTextColor?.({ tabId, color: '#FFFFFF' })?.catch?.(() => {});
+  if ((msg?.type === 'veil:count' || msg?.type === 'veil:health') && sender.tab?.id != null) setBadge(sender.tab.id);
+  // The popup asks which rules found an element.
+  if (msg?.type === 'veil:healthOf') {
+    health(msg.tabId).then(reply);
+    return true;
   }
 });
