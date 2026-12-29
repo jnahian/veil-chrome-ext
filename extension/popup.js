@@ -69,7 +69,8 @@ function row(r, live) {
   const meta = document.createElement('div');
   meta.className = 'meta';
   let path = '';
-  if (!live) {
+  if (r.scope === 'pattern') path = r.pattern;
+  else if (!live) {
     try { path = new URL(r.page).pathname; } catch {}
   }
   meta.textContent = path ? `${r.label} on ${path}` : r.label;
@@ -181,15 +182,24 @@ function sectionEl(title, items) {
   return sec;
 }
 
+// The same match as in content.js: * stands for any text inside one path segment.
+function pathMatches(pattern) {
+  const escaped = pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${escaped.join('[^/]*')}$`).test(url.pathname);
+}
+
 function render() {
-  const here = rules.filter((r) => r.scope !== 'site' && r.page === pageKey);
+  const applies = (r) => (r.scope === 'pattern' ? pathMatches(r.pattern || '') : r.page === pageKey);
+  const here = rules.filter((r) => (r.scope || 'page') === 'page' && applies(r));
+  const similar = rules.filter((r) => r.scope === 'pattern' && applies(r));
   const site = rules.filter((r) => r.scope === 'site');
-  const other = rules.filter((r) => r.scope !== 'site' && r.page !== pageKey);
+  const other = rules.filter((r) => r.scope !== 'site' && !applies(r));
   const data = dataSection();
   $('#lists').replaceChildren(
     ...[
       data,
       section('This page', here, true),
+      section('Similar pages', similar, true),
       section('Whole site', site, true),
       section('Other pages on this site', other, false),
     ].filter(Boolean),

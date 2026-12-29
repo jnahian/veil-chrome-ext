@@ -84,7 +84,8 @@ While you pick:
 
 After you select an element, a panel appears:
 
-- **This page / Whole site** sets where the change applies. Veil remembers your last choice.
+- **This page / Similar pages / Whole site** sets where the change applies. Veil remembers your last choice.
+- **Similar pages** applies the change on every page whose path matches a pattern, such as `/customers/*`. Veil suggests a pattern from the current address, with `*` in place of parts that look like IDs, and you can edit it. A `*` stands for any text between two slashes, so `/customers/*` matches `/customers/123` but not `/customers/123/orders`.
 - **Replace text** makes the element editable in place, so the new text keeps the site's font, size and color. Press Enter to save, Shift+Enter for a new line, and Esc to cancel.
 - **Blur** shows a live preview. Drag the slider to set the strength, and optionally let the element show clearly while you hover over it.
 - **Hide** has two modes. **Keep the space** leaves a blank gap. **Remove from the layout** lets the page close up around it.
@@ -96,7 +97,7 @@ To change a saved rule, select the same element again and apply the same action.
 
 ## Manage your rules
 
-The popup lists the current site's rules in three groups: this page, the whole site, and other pages on the site. For each rule you can:
+The popup lists the current site's rules in four groups: this page, similar pages (rules whose pattern matches this page), the whole site, and other pages on the site. For each rule you can:
 
 - Turn it on or off.
 - Jump to the element on the page.
