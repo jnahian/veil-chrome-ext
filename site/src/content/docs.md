@@ -20,6 +20,10 @@ Use this to cover money, emails, card numbers and other data that has a known fo
 
 Veil covers every match on the site's pages, including matches that load later. The setting applies to the whole site, and each selected type shows as a row under **Sensitive data** in the popup. Delete a row to stop hiding that type.
 
+### Use the same settings on all sites
+
+To hide the same data on every site, choose **All sites** at the top of that card, then turn it on and select the types and the style there. Every site follows these settings until you change something under **This site**. A site keeps only the values that you changed on it and follows the rest, so you can turn hiding off on one site, or add a type there. **Use all-sites settings** removes a site's own values. Sites that you set up before this option existed keep their own settings.
+
 ### What types can Veil find?
 
 | Type | Examples | How Veil avoids false matches |

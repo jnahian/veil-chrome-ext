@@ -81,7 +81,11 @@ test('a pattern rule applies on every page whose path matches the pattern', asyn
 
 test('the picker suggests a pattern for the page and saves a rule for similar pages', async ({ page, worker }) => {
   await page.goto(PAGE);
-  const visit = (path) => page.evaluate((p) => history.pushState({}, '', p), path);
+  // A single-page app changes the address and then its content.
+  const visit = (path) => page.evaluate((p) => {
+    history.pushState({}, '', p);
+    document.body.append(document.createElement('p'));
+  }, path);
   await visit('/customers/123/details');
 
   await worker.evaluate(async () => {

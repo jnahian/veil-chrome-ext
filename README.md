@@ -48,6 +48,8 @@ To change a saved rule, select the same element again and apply the same action.
 
 In the popup, turn on **Hide sensitive data on this site**, then select the types of data to hide. Veil finds every match on the site's pages, including matches that load later, and covers them. The configuration applies per site, and each selected type shows as a row under **Sensitive data** in the popup. Delete a row to stop hiding that type.
 
+To hide the same data on every site, choose **All sites** at the top of that card, then turn it on and select the types and the style there. Every site follows these settings until you change something under **This site**. A site keeps only the values that you changed on it and follows the rest, so you can turn hiding off on one site, or add a type there. **Use all-sites settings** removes a site's own values. Sites that you set up before this option existed keep their own settings.
+
 **Types:**
 
 | Type | Examples | How Veil avoids false matches |
