@@ -176,7 +176,11 @@ function dataRow(title, drop) {
   body.append(t, meta);
   const tools = document.createElement('div');
   tools.className = 'tools';
-  tools.append(delButton(() => chrome.storage.local.set({ [`money:${url.hostname}`]: { ...money, ...drop } })));
+  tools.append(delButton(async () => {
+    const key = `money:${url.hostname}`;
+    const own = (await chrome.storage.local.get(key))[key] || {};
+    await chrome.storage.local.set({ [key]: { ...own, ...drop } });
+  }));
   li.append(badge, body, tools);
   return li;
 }
@@ -366,22 +370,37 @@ const STYLE_NOTES = {
 };
 
 async function setupMoney(cmds) {
+  // A site stores only the values that it changed. The rest come from the settings for all sites.
   const MKEY = `money:${url.hostname}`;
-  money = { ...MONEY_DEFAULTS, ...((await chrome.storage.local.get(MKEY))[MKEY] || {}) };
+  const AKEY = 'money:*';
+  const stored = await chrome.storage.local.get([MKEY, AKEY]);
+  let site = stored[MKEY] || {};
+  let all = stored[AKEY] || {};
+  let scope = 'site'; // which settings the form edits
+  const merged = () => ({ ...MONEY_DEFAULTS, ...all, ...site, excludes: site.excludes || [] });
   const revealCmd = cmds.find((c) => c.name === 'toggle-money-reveal');
 
   const paint = () => {
-    $('#moneyOn').checked = money.enabled;
-    $('#moneyOpts').hidden = !money.enabled;
-    document.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === money.style)));
-    $('#styleNote').textContent = STYLE_NOTES[money.style] || '';
-    document.querySelectorAll('[data-type]').forEach((c) => { c.checked = money.types.includes(c.dataset.type); });
-    $('#hoverRow').hidden = money.style !== 'blur';
-    $('#moneyHover').checked = !!money.hoverReveal;
-    $('#bareRow').hidden = !money.types.includes('money');
-    $('#moneyBare').checked = !!money.bare;
-    if (document.activeElement !== $('#custom')) $('#custom').value = money.custom.join('\n');
-    const n = (money.excludes || []).length;
+    money = merged();
+    const m = scope === 'all' ? { ...MONEY_DEFAULTS, ...all, excludes: [] } : money;
+    document.querySelectorAll('[data-for]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.for === scope)));
+    $('#moneyLabel').textContent = scope === 'all' ? 'Hide sensitive data on all sites' : 'Hide sensitive data on this site';
+    // On a site, say whether it follows the settings for all sites, once those exist.
+    const own = Object.keys(site).some((k) => k !== 'excludes');
+    $('#ownRow').hidden = scope === 'all' || !Object.keys(all).length;
+    $('#ownText').textContent = own ? 'This site has its own settings' : 'This site follows the settings for all sites';
+    $('#ownReset').hidden = !own;
+    $('#moneyOn').checked = m.enabled;
+    $('#moneyOpts').hidden = !m.enabled;
+    document.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === m.style)));
+    $('#styleNote').textContent = STYLE_NOTES[m.style] || '';
+    document.querySelectorAll('[data-type]').forEach((c) => { c.checked = m.types.includes(c.dataset.type); });
+    $('#hoverRow').hidden = m.style !== 'blur';
+    $('#moneyHover').checked = !!m.hoverReveal;
+    $('#bareRow').hidden = !m.types.includes('money');
+    $('#moneyBare').checked = !!m.bare;
+    if (document.activeElement !== $('#custom')) $('#custom').value = m.custom.join('\n');
+    const n = (m.excludes || []).length;
     $('#exclRow').hidden = n === 0;
     $('#exclText').textContent = `${n} element${n === 1 ? '' : 's'} always kept visible`;
     const note = $('#revealNote');
@@ -396,12 +415,19 @@ async function setupMoney(cmds) {
     render();
   };
   const save = async (patch) => {
-    money = { ...money, ...patch };
+    if (scope === 'all') all = { ...all, ...patch };
+    else site = { ...site, ...patch };
     paint();
-    await chrome.storage.local.set({ [MKEY]: money });
+    await chrome.storage.local.set(scope === 'all' ? { [AKEY]: all } : { [MKEY]: site });
   };
 
   paint();
+  document.querySelectorAll('[data-for]').forEach((b) => { b.onclick = () => { scope = b.dataset.for; paint(); }; });
+  $('#ownReset').onclick = async () => {
+    site = site.excludes?.length ? { excludes: site.excludes } : {};
+    paint();
+    await chrome.storage.local.set({ [MKEY]: site });
+  };
   $('#moneyOn').onchange = async () => {
     await save({ enabled: $('#moneyOn').checked });
     // Make sure the content script is running in tabs opened before install.
@@ -417,10 +443,10 @@ async function setupMoney(cmds) {
   $('#exclReset').onclick = () => save({ excludes: [] });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && MKEY in changes) {
-      money = { ...MONEY_DEFAULTS, ...(changes[MKEY].newValue || {}) };
-      paint();
-    }
+    if (area !== 'local' || !(MKEY in changes || AKEY in changes)) return;
+    if (MKEY in changes) site = changes[MKEY].newValue || {};
+    if (AKEY in changes) all = changes[AKEY].newValue || {};
+    paint();
   });
 }
 

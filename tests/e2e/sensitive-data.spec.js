@@ -89,3 +89,47 @@ test('API keys inside code elements are covered, but other types in code are not
 
   await expect.poll(() => highlighted(page)).toEqual(['$1,240.50', 'sk_live_abc123def456']);
 });
+
+// The settings for all sites, as the popup stores them.
+const allSites = (patch) => ({ 'money:*': { enabled: true, style: 'blur', types: ['money'], ...patch } });
+
+test('the settings for all sites apply on a site that has none of its own', async ({ page, store }) => {
+  await store(allSites());
+  await page.goto(`http://${HOST}/data.html`);
+  await expect(blurred(page)).toHaveText(['$1,240.50']);
+
+  // A change to them reaches the open page.
+  await store(allSites({ types: ['email'] }));
+  await expect(blurred(page)).toHaveText(['jane@example.com']);
+});
+
+test("a site's own settings win over the settings for all sites", async ({ page, store }) => {
+  await store({ ...allSites(), ...dataConfig({ style: 'blur', types: ['email'] }) });
+  await page.goto(`http://${HOST}/data.html`);
+  await expect(blurred(page)).toHaveText(['jane@example.com']);
+
+  // A site that only turns hiding off keeps everything visible.
+  await store({ [`money:${HOST}`]: { enabled: false } });
+  await expect(blurred(page)).toHaveCount(0);
+
+  // A site that only changes the types still follows the rest.
+  await store({ [`money:${HOST}`]: { types: ['money', 'email'] } });
+  await expect(blurred(page)).toHaveText(['$1,240.50', 'jane@example.com']);
+});
+
+test('keeping an element visible stores only that, so the site still follows the settings for all sites', async ({ page, store, worker }) => {
+  await store(allSites({ types: ['money', 'email'] }));
+  await page.goto(`http://${HOST}/data.html`);
+  await expect(blurred(page)).toHaveCount(2);
+
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true });
+    await chrome.tabs.sendMessage(tab.id, { type: 'veil:pick' });
+  });
+  await page.locator('#money').click({ position: { x: 300, y: 5 } }); // past the text, on the paragraph
+  await page.getByRole('button', { name: /Keep this visible/ }).click();
+
+  await expect(blurred(page)).toHaveText(['jane@example.com']);
+  const saved = await worker.evaluate((k) => chrome.storage.local.get(k), `money:${HOST}`);
+  expect(saved[`money:${HOST}`]).toEqual({ excludes: ['#money'] });
+});

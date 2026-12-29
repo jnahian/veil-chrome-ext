@@ -1064,9 +1064,15 @@
 
   // ---------------------------------------------------------------------------
   // Sensitive data mode: find amounts, emails, phone numbers and similar data
-  // on the page and mask, blur or hide them. Stored under money:<host>.
+  // on the page and mask, blur or hide them. Stored under money:<host>, with
+  // the settings for all sites under money:*. A site's own values win, and a
+  // site stores only the values it changed.
   // ---------------------------------------------------------------------------
   const MKEY = `money:${HOST}`;
+  const AKEY = 'money:*';
+  let moneySite;
+  let moneyAll;
+  const mergeMoney = () => normalizeMoney({ ...moneyAll, ...moneySite, excludes: moneySite?.excludes });
   const MONEY_DEFAULTS = { enabled: false, style: 'mask', bare: false, blur: 6, hoverReveal: false, excludes: [], types: ['money'], custom: [] };
   let money = { ...MONEY_DEFAULTS };
   let moneyRevealed = false;
@@ -1358,14 +1364,14 @@ input[${MATTR}]{${input}}`;
   async function keepAmountVisible(el) {
     const sel = buildSelector(el);
     const entry = IN_FRAME ? { selector: sel, frame: FRAME } : sel;
-    const cur = normalizeMoney((await chrome.storage.local.get(MKEY))[MKEY]);
-    const before = cur.excludes.slice();
-    if (!cur.excludes.some((x) => JSON.stringify(x) === JSON.stringify(entry))) cur.excludes.push(entry);
-    await chrome.storage.local.set({ [MKEY]: cur });
+    // Only the list is stored, so the site's other values still follow the settings for all sites.
+    const cur = (await chrome.storage.local.get(MKEY))[MKEY] || {};
+    const before = Array.isArray(cur.excludes) ? cur.excludes : [];
+    const excludes = before.some((x) => JSON.stringify(x) === JSON.stringify(entry)) ? before : [...before, entry];
+    await chrome.storage.local.set({ [MKEY]: { ...cur, excludes } });
     toast('This will always stay visible', async () => {
-      const now = normalizeMoney((await chrome.storage.local.get(MKEY))[MKEY]);
-      now.excludes = before;
-      await chrome.storage.local.set({ [MKEY]: now });
+      const now = (await chrome.storage.local.get(MKEY))[MKEY] || {};
+      await chrome.storage.local.set({ [MKEY]: { ...now, excludes: before } });
     });
   }
 
@@ -1422,8 +1428,10 @@ input[${MATTR}]{${input}}`;
     if (KEY in changes) { rules = changes[KEY].newValue || []; dirty = true; }
     if ('paused' in changes) { paused = !!changes.paused.newValue; dirty = true; startMoney(); }
     if ('defaultScope' in changes) defaultScope = changes.defaultScope.newValue || 'page';
-    if (MKEY in changes) {
-      money = normalizeMoney(changes[MKEY].newValue);
+    if (MKEY in changes || AKEY in changes) {
+      if (MKEY in changes) moneySite = changes[MKEY].newValue;
+      if (AKEY in changes) moneyAll = changes[AKEY].newValue;
+      money = mergeMoney();
       if (!money.enabled) moneyRevealed = false;
       startMoney();
     }
@@ -1431,13 +1439,15 @@ input[${MATTR}]{${input}}`;
   });
 
   Promise.all([
-    chrome.storage.local.get([KEY, MKEY, 'paused', 'defaultScope']),
+    chrome.storage.local.get([KEY, MKEY, AKEY, 'paused', 'defaultScope']),
     IN_FRAME && chrome.runtime.sendMessage({ type: 'veil:topUrl' }).then(setTopPage).catch(() => {}),
   ]).then(([d]) => {
     rules = d[KEY] || [];
     paused = !!d.paused;
     defaultScope = d.defaultScope || 'page';
-    money = normalizeMoney(d[MKEY]);
+    moneySite = d[MKEY];
+    moneyAll = d[AKEY];
+    money = mergeMoney();
     applyAll();
     if (money.enabled) startMoney();
   });

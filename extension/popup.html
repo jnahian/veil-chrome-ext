@@ -25,6 +25,10 @@
       <kbd id="kbd"></kbd>
     </button>
     <section class="money" id="money">
+      <div class="seg scope" role="group" aria-label="Which sites these settings are for">
+        <button type="button" data-for="site">This site</button>
+        <button type="button" data-for="all">All sites</button>
+      </div>
       <div class="money-head">
         <div>
           <h2 class="money-title" id="moneyLabel">Hide sensitive data on this site</h2>
@@ -34,6 +38,10 @@
           <input type="checkbox" id="moneyOn" role="switch" aria-labelledby="moneyLabel">
           <span class="track" aria-hidden="true"></span>
         </label>
+      </div>
+      <div class="excl own" id="ownRow" hidden>
+        <span id="ownText"></span>
+        <button type="button" id="ownReset">Use all-sites settings</button>
       </div>
       <div id="moneyOpts" class="money-opts" hidden>
         <fieldset class="types">
