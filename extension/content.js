@@ -30,6 +30,8 @@
 
   // ruleId -> { el, original, lastTC, text } for text replacements
   const textApplied = new Map();
+  // element -> { el, id, original, lastTC, text } for text rules that cover every element like the picked one
+  const groupText = new Map();
 
   const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
@@ -120,6 +122,46 @@
       node = parent;
     }
     return parts.join(' > ');
+  }
+
+  function queryAll(sel) {
+    try { return [...document.querySelectorAll(sel)]; } catch { return []; }
+  }
+
+  // A selector for the element and every element like it: the same cell in each
+  // row, the same part of each card. It is the element's path without the position
+  // of the ancestor that repeats. Returns null when nothing around it repeats.
+  function groupSelector(el) {
+    const sameTag = (n) => [...n.parentElement.children].filter((c) => c.tagName === n.tagName);
+    // The repeating ancestor is the one with the most siblings of its own tag.
+    // Table cells do not count, so a cell's row repeats and not the cell.
+    let repeated = null;
+    let most = 1;
+    const path = [];
+    for (let n = el; n.parentElement && n !== document.body; n = n.parentElement) {
+      path.push(n);
+      if (stableId(n.id) && n !== el) break;
+      if (/^T[DH]$/.test(n.tagName)) continue;
+      const count = sameTag(n).length;
+      if (count > most) { most = count; repeated = n; }
+    }
+    if (!repeated) return null;
+
+    const parts = path.map((n) => {
+      if (stableId(n.id) && n !== el) return '#' + CSS.escape(n.id);
+      let part = n.tagName.toLowerCase();
+      part += [...n.classList].filter(stableClass).slice(0, 2).map((c) => '.' + CSS.escape(c)).join('');
+      const same = sameTag(n);
+      if (n !== repeated && same.length > 1) part += `:nth-of-type(${same.indexOf(n) + 1})`;
+      return part;
+    });
+    // The shortest path that still matches the same elements as the whole path.
+    const whole = queryAll(parts.slice().reverse().join(' > ')).length;
+    for (let i = path.indexOf(repeated) + 1; i <= parts.length; i++) {
+      const sel = parts.slice(0, i).reverse().join(' > ');
+      if (queryAll(sel).length === whole) return whole > 1 ? sel : null;
+    }
+    return null;
   }
 
   function describe(el) {
@@ -240,7 +282,7 @@
     // Text replacements.
     const want = new Set();
     for (const r of act) {
-      if (r.action !== 'text') continue;
+      if (r.action !== 'text' || r.all) continue;
       want.add(r.id);
       let rec = textApplied.get(r.id);
       let el = queryFirst(r.selector);
@@ -267,6 +309,32 @@
       if (!want.has(id)) {
         if (rec.el.isConnected) restoreText(rec);
         textApplied.delete(id);
+      }
+    }
+
+    // Text replacements on every match of a group rule.
+    const keep = new Set();
+    for (const r of act) {
+      if (r.action !== 'text' || !r.all) continue;
+      for (const el of queryAll(r.selector)) {
+        keep.add(el);
+        if (editing && editing.el === el) continue;
+        let rec = groupText.get(el);
+        if (!rec) {
+          rec = { el, id: r.id, original: el.innerHTML, lastTC: null, text: null };
+          groupText.set(el, rec);
+        }
+        if (el.textContent !== rec.lastTC || rec.text !== r.text) {
+          el.innerText = r.text;
+          rec.lastTC = el.textContent;
+          rec.text = r.text;
+        }
+      }
+    }
+    for (const [el, rec] of groupText) {
+      if (!keep.has(el)) {
+        if (el.isConnected) restoreText(rec);
+        groupText.delete(el);
       }
     }
   }
@@ -359,6 +427,7 @@
     .keep { width: 100%; margin-top: 6px; padding: 7px 10px; border-radius: 10px; font-size: 12px; color: #0F766E;
       background: rgba(15, 118, 110,.08); text-align: left; }
     .keep:hover { background: rgba(15, 118, 110,.15); }
+    .keep[aria-pressed="true"] { background: #0F766E; color: #fff; }
     .sub { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(201,207,220,.9); display: grid; gap: 9px; }
     .sub label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #1E2340; }
     .sub input[type=range] { flex: 1; accent-color: #0F766E; }
@@ -593,6 +662,8 @@
   let panelTarget = null;
   let panelStack = [];
   let panelPattern = '';
+  let panelGroup = null; // selector for every element like the selected one
+  let panelAll = false;
   let preview = null;
 
   const PANEL_HTML = `
@@ -614,6 +685,7 @@
       <button type="button" class="act" data-act="blur">${ICONS.blur}Blur</button>
       <button type="button" class="act" data-act="hide">${ICONS.hide}Hide</button>
     </div>
+    <button type="button" class="keep" data-all aria-pressed="false" hidden></button>
     <button type="button" class="keep" data-keep hidden>Keep this visible when hiding sensitive data</button>
     <div class="sub" data-sub="blur" hidden>
       <label>Strength <input type="range" min="2" max="30" value="8" data-blur><span class="val" data-blur-val>8px</span></label>
@@ -654,6 +726,16 @@
         placeNear(p, el);
       };
     });
+    panelGroup = groupSelector(el);
+    panelAll = false;
+    const all = p.querySelector('[data-all]');
+    all.hidden = !panelGroup;
+    if (panelGroup) all.textContent = `All ${queryAll(panelGroup).length} elements like this`;
+    all.onclick = () => {
+      panelAll = !panelAll;
+      all.setAttribute('aria-pressed', String(panelAll));
+      showGroup(panelAll ? panelGroup : null);
+    };
     const pattern = p.querySelector('[data-pattern]');
     pattern.value = panelPattern;
     pattern.oninput = () => { panelPattern = pattern.value.trim() || suggestPattern(pageKey()); };
@@ -714,9 +796,21 @@
     p.querySelector('[data-pattern]').hidden = defaultScope !== 'pattern';
   }
 
+  // Outlines every element that the group selector matches, while the panel is open.
+  let groupStyle = null;
+  function showGroup(sel) {
+    groupStyle?.remove();
+    groupStyle = null;
+    if (!sel) return;
+    groupStyle = document.createElement('style');
+    groupStyle.textContent = `${sel}{outline:2px solid #0F766E!important;outline-offset:1px!important}`;
+    (document.head || document.documentElement).appendChild(groupStyle);
+  }
+
   function closePanel() {
     if (!panelTarget) return;
     clearPreview();
+    showGroup(null);
     panelTarget = null;
     $('.panel').hidden = true;
     $('.panel').innerHTML = '';
@@ -751,9 +845,11 @@
     return {
       id: uid(),
       action,
-      selector: selector || buildSelector(el),
+      selector: panelAll ? panelGroup : selector || buildSelector(el),
+      all: panelAll || undefined,
       tag: el.tagName.toLowerCase(),
-      fingerprint: fingerprint ?? norm(el.textContent).slice(0, 80),
+      // A group rule has no single text to find its element by.
+      fingerprint: panelAll ? '' : fingerprint ?? norm(el.textContent).slice(0, 80),
       label: describe(el),
       scope: defaultScope,
       pattern: defaultScope === 'pattern' ? panelPattern : undefined,
@@ -771,8 +867,8 @@
   const EDIT_KEYS = ['keydown', 'keyup', 'keypress'];
 
   function startEdit(el) {
-    const existing = rules.find((r) => r.action === 'text' && textApplied.get(r.id)?.el === el);
-    const rec = existing ? textApplied.get(existing.id) : null;
+    const existing = rules.find((r) => r.action === 'text' && (textApplied.get(r.id)?.el === el || groupText.get(el)?.id === r.id));
+    const rec = existing ? groupText.get(el) || textApplied.get(existing.id) : null;
     editing = {
       el,
       existing,
@@ -880,7 +976,8 @@
     } else {
       list.push(rule);
     }
-    if (textRec) textApplied.set(rule.id, textRec);
+    if (textRec && rule.all) groupText.set(textRec.el, { ...textRec, id: rule.id });
+    else if (textRec) textApplied.set(rule.id, textRec);
     rules = list;
     applyAll();
     await chrome.storage.local.set({ [KEY]: list });

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **All N elements like this** in the panel. One rule now hides, blurs or rewrites the same element in every table row, card or list item, including items that load later.
 - A **Similar pages** scope for rules. It applies a change on every page whose path matches a pattern, such as `/customers/*`. Veil suggests the pattern from the current address, and you can edit it.
 
 ## [1.1.0] - 2026-10-04

@@ -90,6 +90,7 @@ After you select an element, a panel appears:
 - **Blur** shows a live preview. Drag the slider to set the strength, and optionally let the element show clearly while you hover over it.
 - **Hide** has two modes. **Keep the space** leaves a blank gap. **Remove from the layout** lets the page close up around it.
 - **Select parent / Select child** changes your selection without restarting the picker.
+- **All N elements like this** appears when the element repeats, such as a cell in a table row or a price on a card. Turn it on to apply the change to the same element in every row or card with one rule. Veil outlines every match first. The rule also covers rows that load later, and it keeps working when the list changes order.
 
 Every save shows an **Undo** button for 5 seconds. Veil applies your change again every time the page loads, including on single-page apps.
 
@@ -131,7 +132,7 @@ To change them, open `chrome://extensions/shortcuts`.
 - **Veil cannot reach some content:** charts drawn on a `<canvas>`, images, other sites' shadow DOM components, blank or `srcdoc` iframes that the page fills in itself, and text with a gradient fill.
 - **Numbers without a currency** are not caught unless you turn on the plain-number setting.
 - **Rules can break when a site changes.** A redesign can make a selector stop matching. Veil also stores the start of the element's text as a fallback, which recovers many of these cases, but not elements without text, such as images.
-- **Lists that reorder can misfire.** A rule for "the 2nd card" may land on a different item when the order changes.
+- **Lists that reorder can misfire.** A rule for "the 2nd card" may land on a different item when the order changes. To cover the same element in every item, use **All N elements like this**.
 - **Replacing text on framework-rendered elements can occasionally break that part of the page.** If this happens, delete the rule, or pick a smaller element that contains only text.
 - **Some pages are off limits.** Chrome blocks extensions on `chrome://` pages and on the Chrome Web Store.
 
