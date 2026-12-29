@@ -23,4 +23,4 @@ Run `npm test` before every commit.
 
 ## Landing page
 
-`site/` is the landing page, built with Astro and Tailwind CSS and deployed to GitHub Pages at https://veil-ce.jnahian.me/ by `.github/workflows/deploy-site.yml`. It has its own `package.json`. Run `npm run build` in `site/` before you commit changes there. The page imports its images from `extension/icons/` and `store/assets/`, so run `npm run store:assets` first when the extension UI changes.
+`site/` is the landing page, built with Astro and Tailwind CSS and deployed to Cloudflare Workers (static assets, `site/wrangler.jsonc`) at https://veil-ce.jnahian.me/. Cloudflare builds and deploys it on each push to `main`. It has its own `package.json`. Run `npm run build` in `site/` before you commit changes there. The page imports its images from `extension/icons/` and `store/assets/`, so run `npm run store:assets` first when the extension UI changes.
