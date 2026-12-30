@@ -785,6 +785,8 @@
       if (name === 'blur') setPreview(el, Number(p.querySelector('[data-blur]').value));
       else clearPreview();
       placeNear(p, el);
+      // In a small frame the panel scrolls, and the section opens below the fold.
+      p.querySelector(`[data-sub="${name}"]`).scrollIntoView({ block: 'nearest' });
     };
 
     p.querySelector('[data-act="text"]').onclick = () => { closePanel(); startEdit(el); };

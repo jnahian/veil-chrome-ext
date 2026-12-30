@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A **UUIDs** type.
 - A **Fake** style for sensitive data. It replaces each match with a made-up value of the same shape, such as another amount in the same currency, so demo recordings and screenshots look real. The same value always gets the same placeholder, and the shortcut still shows the original data.
 
+### Fixed
+
+- In a small iframe, the options under **Blur** and **Hide** in the panel now scroll into view when you open them.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

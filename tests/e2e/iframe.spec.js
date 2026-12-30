@@ -106,6 +106,22 @@ test('the panel fits inside a small iframe', async ({ page, worker }) => {
   expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height);
 });
 
+test('opening Hide in a small iframe brings its choices into view', async ({ page, worker }) => {
+  await page.goto(PAGE);
+  await page.locator('#embed').evaluate((f) => { f.width = 220; f.height = 160; });
+  const frame = page.frameLocator('#embed');
+  await expect(frame.locator('#ad')).toBeVisible();
+
+  await sendToTab(worker, { type: 'veil:pick' });
+  await frame.locator('#ad').click();
+  await frame.getByRole('button', { name: 'Hide' }).click();
+
+  await expect(frame.getByRole('button', { name: /Hide and keep the space/ })).toBeInViewport({ ratio: 1 });
+  // The two choices are taller than a frame this small, so the second shows in part.
+  // How much depends on the font, which wraps the text differently on each system.
+  await expect(frame.getByRole('button', { name: /Remove from the layout/ })).toBeInViewport();
+});
+
 test('pressing Escape stops the picker in every frame', async ({ page, worker }) => {
   await page.goto(PAGE);
   const frame = page.frameLocator('#embed');
