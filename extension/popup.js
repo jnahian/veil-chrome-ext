@@ -28,6 +28,7 @@ const MONEY_DEFAULTS = { enabled: false, style: 'mask', bare: false, blur: 6, ho
 const TYPE_NAMES = {
   money: 'Money', email: 'Emails', phone: 'Phone numbers', card: 'Card numbers',
   iban: 'IBANs', key: 'API keys and tokens', ip: 'IP addresses',
+  crypto: 'Crypto wallet addresses', uuid: 'UUIDs',
 };
 const STYLE_WORDS = { mask: 'Masked', blur: 'Blurred', hide: 'Hidden' };
 

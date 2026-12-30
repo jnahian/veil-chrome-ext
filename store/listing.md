@@ -24,7 +24,9 @@ Turn it on once for a site, and Veil covers every match on its pages, including 
 • Card numbers (checked with the Luhn checksum)
 • IBANs (checked with the IBAN checksum)
 • API keys and access tokens
-• IPv4 addresses
+• IP addresses, IPv4 and IPv6
+• Crypto wallet addresses (Bitcoin and Ethereum)
+• UUIDs
 • Your own words, or regular expressions
 
 Choose how matches look:

@@ -41,7 +41,9 @@ Veil finds data with a known format and checks it to avoid false matches:
 | Card numbers | `4242 4242 4242 4242` | Must pass the Luhn checksum |
 | IBANs | `DE89 3704 0044 0532 0130 00` | Must pass the IBAN checksum |
 | API keys and tokens | `sk_live_…`, `ghp_…`, `AKIA…`, JWTs | Known key formats only |
-| IP addresses | `192.168.1.10` | IPv4 only |
+| IP addresses | `192.168.1.10`, `2001:db8::8a2e:370:7334` | IPv4 and IPv6. Times such as `12:30:45` are skipped |
+| Crypto wallet addresses | `bc1qar0s…5mdq`, `0x5290…9EE7` | Bitcoin addresses must pass their checksum. Ethereum addresses are `0x` and 40 hex characters |
+| UUIDs | `123e4567-e89b-12d3-a456-426614174000` | The 8-4-4-4-12 hex format only |
 
 Names, street addresses and bank account numbers have no reliable format, so Veil does not look for them. [Pick those elements](../docs.md#pick-an-element-and-change-it) instead, or add your own words or `/regular expressions/` in the custom box.
 

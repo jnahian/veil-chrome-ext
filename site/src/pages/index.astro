@@ -79,7 +79,9 @@ const types = [
   { name: 'Card numbers', example: '4242 4242 4242 4242', rule: 'Must pass the Luhn checksum that every card number has.' },
   { name: 'IBANs', example: 'DE89 3704 0044 0532 0130 00', rule: 'Must pass the IBAN checksum.' },
   { name: 'API keys', example: 'sk_live_…  ghp_…  AKIA…', rule: 'Known key formats only, also inside code elements.' },
-  { name: 'IP addresses', example: '192.168.1.10', rule: 'IPv4 only.' },
+  { name: 'IP addresses', example: '192.168.1.10  fe80::1', rule: 'IPv4 and IPv6. Times such as 12:30:45 are skipped.' },
+  { name: 'Crypto wallets', example: 'bc1qar0s…  0x5290…', rule: 'Bitcoin addresses must pass their checksum.' },
+  { name: 'UUIDs', example: '123e4567-e89b-12d3-…', rule: 'The 8-4-4-4-12 hex format only.' },
   { name: 'Your own words', example: 'Project Falcon  /INV-\\d+/', rule: 'Plain text or a regular expression, one per line.' },
 ];
 

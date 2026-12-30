@@ -90,6 +90,60 @@ test('ip: finds IPv4 addresses and skips out-of-range octets', () => {
   );
 });
 
+test('ip: finds full and compressed IPv6 addresses', () => {
+  assert.deepEqual(
+    find({ types: ['ip'] }, 'From 2001:0db8:85a3:0000:0000:8a2e:0370:7334 to 2001:db8::8a2e:370:7334, fe80::1, ::1 and 2001:db8::.'),
+    ['2001:0db8:85a3:0000:0000:8a2e:0370:7334', '2001:db8::8a2e:370:7334', 'fe80::1', '::1', '2001:db8::'],
+  );
+});
+
+test('ip: covers an IPv4-mapped IPv6 address as one span', () => {
+  assert.deepEqual(find({ types: ['ip'] }, 'peer ::ffff:192.168.1.10 connected'), ['::ffff:192.168.1.10']);
+});
+
+test('ip: ignores times, MAC addresses and scope operators', () => {
+  assert.deepEqual(
+    find({ types: ['ip'] }, 'At 12:30:45 on 00:1A:2B:3C:4D:5E, std::string, Bad::add and a::b, ratio 1:2:3'),
+    [],
+  );
+});
+
+test('crypto: finds Bitcoin addresses with a valid checksum', () => {
+  assert.deepEqual(
+    find({ types: ['crypto'] }, 'Send to 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa, 3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy, bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq or bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0.'),
+    ['1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0'],
+  );
+});
+
+test('crypto: skips Bitcoin look-alikes with a bad checksum', () => {
+  assert.deepEqual(
+    find({ types: ['crypto'] }, 'Typo 1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb, bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdx, id 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2abc'),
+    [],
+  );
+});
+
+test('crypto: finds Ethereum addresses and skips other hex strings', () => {
+  assert.deepEqual(
+    find(
+      { types: ['crypto'] },
+      'Wallet 0x52908400098527886E0F7030069857D2E4169EE7, sha1 da39a3ee5e6b4b0d3255bfef95601890afd80709, ' +
+        'tx 0x88df016429689c079f3b2f6ad39fa052532c56795b733da78a91ebe6a713944b, short 0x52908400098527886E0F7030069857D2E4169E',
+    ),
+    ['0x52908400098527886E0F7030069857D2E4169EE7'],
+  );
+});
+
+test('uuid: finds UUIDs in either case and skips other dashed hex', () => {
+  assert.deepEqual(
+    find(
+      { types: ['uuid'] },
+      'User 123e4567-e89b-12d3-a456-426614174000 and 550E8400-E29B-41D4-A716-446655440000, ' +
+        'not 123e4567-e89b-12d3-a456-42661417400, 123e4567e89b12d3a456426614174000 or 0123e4567-e89b-12d3-a456-426614174000-x',
+    ),
+    ['123e4567-e89b-12d3-a456-426614174000', '550E8400-E29B-41D4-A716-446655440000'],
+  );
+});
+
 test('custom: plain entries match without case and escape special characters', () => {
   assert.deepEqual(
     find({ custom: ['Project Falcon', 'a.b (beta)'] }, 'project FALCON ships as a.b (beta), not axb (beta)'),

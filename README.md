@@ -60,7 +60,9 @@ To hide the same data on every site, choose **All sites** at the top of that car
 | Card numbers | `4242 4242 4242 4242` | 13 to 19 digits that pass the Luhn checksum (the check digit that all card numbers have) |
 | IBANs | `DE89 3704 0044 0532 0130 00` | Must pass the IBAN checksum |
 | API keys and tokens | `sk_live_…`, `ghp_…`, `shpat_…`, `AKIA…`, `xoxb-…`, JWTs | Only known key formats |
-| IP addresses | `192.168.1.10` | IPv4 only |
+| IP addresses | `192.168.1.10`, `2001:db8::8a2e:370:7334` | IPv4 and IPv6. Times such as `12:30:45` are skipped |
+| Crypto wallet addresses | `bc1qar0s…5mdq`, `0x5290…9EE7` | Bitcoin addresses must pass their checksum. Ethereum addresses are `0x` and 40 hex characters |
+| UUIDs | `123e4567-e89b-12d3-a456-426614174000` | The 8-4-4-4-12 hex format only |
 
 **Custom** takes one entry per line. A plain entry matches that text, and case does not matter. An entry between slashes, such as `/INV-\d+/`, is a regular expression.
 
