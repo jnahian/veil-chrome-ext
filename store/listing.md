@@ -33,6 +33,7 @@ Choose how matches look:
 • Mask: a solid bar. The page itself does not change.
 • Blur: blurred, and optionally clear while you hover.
 • Hide: invisible, with the space kept.
+• Fake: a made-up value of the same shape, so a demo looks real.
 
 HIDE, BLUR OR REWRITE ANY ELEMENT
 Click "Pick an element", or right-click the page and choose "Veil this element". Then:

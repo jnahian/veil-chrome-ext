@@ -30,7 +30,7 @@ const TYPE_NAMES = {
   iban: 'IBANs', key: 'API keys and tokens', ip: 'IP addresses',
   crypto: 'Crypto wallet addresses', uuid: 'UUIDs',
 };
-const STYLE_WORDS = { mask: 'Masked', blur: 'Blurred', hide: 'Hidden' };
+const STYLE_WORDS = { mask: 'Masked', blur: 'Blurred', hide: 'Hidden', fake: 'Replaced with fake data' };
 
 function toast(msg) {
   const t = $('#toast');
@@ -368,6 +368,7 @@ const STYLE_NOTES = {
   mask: 'Covers matches with a solid bar. Safe on every site because the page itself is not changed.',
   blur: 'Blurs matches. This edits the page, which can occasionally upset sites built with React or Vue.',
   hide: 'Makes matches invisible but keeps their space. Safe on every site.',
+  fake: 'Replaces matches with made-up values of the same shape. This edits the page, which can occasionally upset sites built with React or Vue.',
 };
 
 async function setupMoney(cmds) {

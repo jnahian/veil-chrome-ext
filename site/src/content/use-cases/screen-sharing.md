@@ -19,7 +19,7 @@ Open the site, click the Veil icon, and turn on **Hide sensitive data on this si
 1. Open the site you plan to share.
 2. Click the Veil icon and turn on **Hide sensitive data on this site**.
 3. Under **What to hide**, select the types. Only money is selected to start with.
-4. Choose a style: **Mask**, **Blur** or **Hide**.
+4. Choose a style: **Mask**, **Blur**, **Hide** or **Fake**.
 
 The setting applies to the whole site and stays on for every visit. See [Hide sensitive data on a site](../docs.md#hide-sensitive-data-on-a-site) for every option.
 

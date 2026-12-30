@@ -157,9 +157,10 @@
   }
 
   // Compiles a configuration ({ types, custom }) into a matcher.
-  // find(text) returns sorted [start, end] spans that do not overlap.
+  // find(text) returns sorted [start, end, type] spans that do not overlap.
+  // The type is the detector's name, or 'custom'.
   function compile({ types = [], custom = [] } = {}) {
-    const list = types.filter((t) => t in DETECTORS).map((t) => DETECTORS[t]);
+    const list = types.filter((t) => t in DETECTORS).map((t) => ({ ...DETECTORS[t], type: t }));
     const customRE = buildCustomRE(custom);
     const hints = list.map((d) => d.hint);
     if (customRE) hints.push('\\S');
@@ -167,20 +168,20 @@
 
     function find(text) {
       const found = [];
-      const add = (re, ok) => {
+      const add = (re, ok, type) => {
         for (const m of text.matchAll(re)) {
-          if (m[0] && (!ok || ok(m[0]))) found.push([m.index, m.index + m[0].length]);
+          if (m[0] && (!ok || ok(m[0]))) found.push([m.index, m.index + m[0].length, type]);
         }
       };
-      for (const d of list) add(d.re, d.ok);
-      if (customRE) add(customRE);
+      for (const d of list) add(d.re, d.ok, d.type);
+      if (customRE) add(customRE, null, 'custom');
       // Detectors can overlap (an amount inside a custom phrase), so merge.
       found.sort((a, b) => a[0] - b[0]);
       const spans = [];
-      for (const [s, e] of found) {
+      for (const [s, e, type] of found) {
         const last = spans[spans.length - 1];
         if (last && s < last[1]) last[1] = Math.max(last[1], e);
-        else spans.push([s, e]);
+        else spans.push([s, e, type]);
       }
       return spans;
     }
@@ -188,9 +189,87 @@
     return { empty: !hint, test: (text) => !!hint && hint.test(text), find };
   }
 
+  // ---------------------------------------------------------------------------
+  // Placeholders for the Fake style: a made-up value with the outline of the
+  // original. The text seeds the generator, so a value always gets the same
+  // placeholder.
+  // ---------------------------------------------------------------------------
+  function seeded(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return () => {
+      h = (h + 0x6d2b79f5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), h | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const pick = (rnd, from) => from[Math.floor(rnd() * from.length)];
+  const DIGITS = '0123456789';
+
+  // New digits, with the first digit kept away from zero unless it was zero.
+  function fakeNumber(s, rnd) {
+    let first = true;
+    return s.replace(/\d/g, (d) => {
+      const lead = first;
+      first = false;
+      return lead ? (d === '0' ? d : pick(rnd, '123456789')) : pick(rnd, DIGITS);
+    });
+  }
+
+  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const UPPER = LOWER.toUpperCase();
+  // New letters and digits. Case and every other character stay.
+  const scramble = (s, rnd) => s.replace(/[A-Za-z\d]/g, (c) => pick(rnd, c < 'A' ? DIGITS : c < 'a' ? UPPER : LOWER));
+  const fakeHex = (s, rnd) => {
+    const from = /[A-F]/.test(s) ? '0123456789ABCDEF' : '0123456789abcdef';
+    return s.replace(/[\da-fA-F]/g, () => pick(rnd, from));
+  };
+  // Keeps the start that the pattern matches and changes the rest.
+  const keep = (re, rest) => (s, rnd) => {
+    const n = s.match(re)?.[0].length || 0;
+    return s.slice(0, n) + rest(s.slice(n), rnd);
+  };
+
+  const FIRST = ['alex', 'sam', 'maria', 'noah', 'lina', 'omar', 'emma', 'ravi', 'chloe', 'jonas', 'mei', 'lucas'];
+  const LAST = ['morgan', 'rivera', 'chen', 'khan', 'novak', 'silva', 'baker', 'haddad', 'meyer', 'tanaka', 'costa', 'reid'];
+
+  // Each octet keeps its number of digits and stays between 1 and 254.
+  const fakeOctets = (s, rnd) => s.replace(/\d+/g, (o) => (
+    o.length === 1 ? pick(rnd, '123456789') : String(o.length === 2 ? 10 + Math.floor(rnd() * 90) : 100 + Math.floor(rnd() * 155))
+  ));
+
+  const FAKERS = {
+    money: fakeNumber,
+    email: (s, rnd) => `${pick(rnd, FIRST)}.${pick(rnd, LAST)}@example.com`,
+    phone: keep(/^(?:\+\d{1,3}|0)/, fakeNumber),
+    card: keep(/^\d/, (s, rnd) => s.replace(/\d/g, () => pick(rnd, DIGITS))),
+    iban: keep(/^[A-Z]{2}/, scramble),
+    key: keep(/^(?:[a-z]+_(?:live|test)_|gh[pousr]_|github_pat_|AKIA|AIza|xox[abprs]-|shp[a-z]{2}_|sk-(?:proj-|ant-)?|eyJ)/, scramble),
+    ip: (s, rnd) => {
+      const i = s.includes('.') ? s.lastIndexOf(':') + 1 : s.length;   // where a dotted IPv4 part starts
+      return fakeHex(s.slice(0, i), rnd) + fakeOctets(s.slice(i), rnd);
+    },
+    crypto: (s, rnd) => {
+      if (s.startsWith('0x')) return '0x' + fakeHex(s.slice(2), rnd);
+      if (s.startsWith('bc1')) return s.slice(0, 4) + s.slice(4).replace(/./g, () => pick(rnd, B32));
+      return s[0] + s.slice(1).replace(/./g, (c) => pick(rnd, c < 'A' ? '123456789' : B58.slice(c < 'a' ? 9 : 33, c < 'a' ? 33 : 58)));
+    },
+    uuid: fakeHex,
+  };
+
+  function fake(type, text) {
+    const rnd = seeded(text);
+    const make = FAKERS[type] || scramble;
+    let out = make(text, rnd);
+    for (let i = 0; i < 5 && out === text; i++) out = make(text, rnd);
+    return out;
+  }
+
   const api = {
     TYPES: Object.keys(DETECTORS),
     compile,
+    fake,
     money: { FULL_RE, PART_RE, WORDS: MONEY_WORDS, BARE_NUM_RE, PURE_BARE_RE },
   };
   if (typeof module === 'object') module.exports = api;
