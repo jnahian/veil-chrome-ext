@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - IPv6 addresses, including the compressed `::` form, are now covered by the **IP addresses** type.
 - A **Crypto wallet addresses** type for Bitcoin addresses (checked with their checksum) and Ethereum addresses.
 - A **UUIDs** type.
+- Open shadow DOM support. The picker, saved rules and sensitive data hiding now work inside web components with an open shadow root, including nested ones and components that load later. Closed shadow roots stay out of reach.
 - A **Fake** style for sensitive data. It replaces each match with a made-up value of the same shape, such as another amount in the same currency, so demo recordings and screenshots look real. The same value always gets the same placeholder, and the shortcut still shows the original data.
 
 ### Fixed

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shadow DOM</title></head>
+<body>
+  <p id="light">Light total $9.00</p>
+  <user-card id="card"></user-card>
+  <late-card id="late"></late-card>
+  <closed-card id="closed"></closed-card>
+  <script>
+    const define = (name, mode, html) => customElements.define(name, class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode }).innerHTML = html;
+      }
+    });
+    define('inner-box', 'open', '<p id="email">Write to jane@example.com</p>');
+    define('user-card', 'open', `
+      <div id="avatar">Avatar</div>
+      <p id="balance">Balance $1,240.50 due</p>
+      <p class="name">Jane Doe</p>
+      <input id="field" value="$77.00">
+      <inner-box id="inner"></inner-box>`);
+    define('closed-card', 'closed', '<p>Closed $5.00</p>');
+    // Defined on request, long after the element is on the page.
+    window.defineLate = () => define('late-card', 'open', '<p id="refund">Refund $42.00 sent</p>');
+  </script>
+</body>
+</html>

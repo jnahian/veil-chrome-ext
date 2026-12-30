@@ -49,7 +49,7 @@ Do not press **Show hidden data (Alt+Shift+M)** while live. It shows everything 
 ## What can Veil not hide on stream?
 
 - **Other apps.** Veil works on web pages in Chrome only, not in your desktop apps, terminal or notifications.
-- **Images, `<canvas>` charts, other sites' shadow DOM components and gradient text.** Pick the whole panel that holds them and hide it instead.
+- **Images, `<canvas>` charts, closed shadow DOM components and gradient text.** Pick the whole panel that holds them and hide it instead.
 - **Chrome's own pages.** Chrome blocks extensions on `chrome://` pages and on the Chrome Web Store.
 
 See [Known limits](../docs.md#known-limits).

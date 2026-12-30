@@ -53,7 +53,7 @@ Rules for patterns:
 
 Veil does not match custom words inside code elements (`code`, `pre`, `kbd` and `samp`), because pages show code there that is rarely private. To hide text inside a code block, pick the element instead: press **Pick an element (Alt+Shift+V)** and choose **Hide** or **Blur**.
 
-Veil also cannot reach text in images, `<canvas>` charts, other sites' shadow DOM components or text with a gradient fill. See [Known limits](../docs.md#known-limits).
+Veil also cannot reach text in images, `<canvas>` charts, closed shadow DOM components or text with a gradient fill. See [Known limits](../docs.md#known-limits).
 
 ## What else can Veil find without a list?
 

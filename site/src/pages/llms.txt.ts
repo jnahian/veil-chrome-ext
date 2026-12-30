@@ -14,7 +14,7 @@ Veil adds a mask, a blur or a hidden style to each match that it finds on a page
 
 Common uses: demoing a product on a live account, recording tutorials, taking screenshots for bug reports, and screen sharing while pairing or streaming.
 
-Limits: Veil hides data on screen only, and the page's own scripts can still read it. It cannot reach canvas charts, images, other sites' shadow DOM components or blank iframes that the page fills in itself, and it cannot mask text with a gradient fill.
+Limits: Veil hides data on screen only, and the page's own scripts can still read it. It cannot reach canvas charts, images, closed shadow DOM components or blank iframes that the page fills in itself, and it cannot mask text with a gradient fill.
 
 You install Veil from the Chrome Web Store. It is free, with no account.
 
