@@ -18,7 +18,7 @@ Open your bank's website, click the Veil icon, and turn on **Hide sensitive data
 
 1. Open the site that shows the amounts.
 2. Click the Veil icon and turn on **Hide sensitive data on this site**.
-3. Choose a style: **Mask** (a grey bar), **Blur** or **Hide**.
+3. Choose a style: **Mask** (a grey bar), **Blur**, **Hide** or **Fake** (made-up amounts of the same shape).
 
 The setting applies to the whole site, on every visit.
 

@@ -18,7 +18,7 @@ Turn on **Hide sensitive data on this site**, select the types, and choose the *
 
 1. Click the Veil icon on the site you will record.
 2. Turn on **Hide sensitive data on this site** and select the types under **What to hide**.
-3. Choose **Mask**, **Blur** or **Hide**.
+3. Choose **Mask**, **Blur**, **Hide** or **Fake**.
 
 ## Mask, blur or hide: which looks best on video?
 
@@ -27,6 +27,7 @@ Turn on **Hide sensitive data on this site**, select the types, and choose the *
 | Mask (default) | A solid grey bar over the match | Does not change the page's HTML, so it is safe on React and Vue sites |
 | Blur | The match is blurred | Wraps each match in an element, which can occasionally upset pages built with a framework |
 | Hide | The match is invisible, and its space is kept | Does not change the page's HTML |
+| Fake | A made-up value of the same shape replaces the match | Changes the page in the same way as Blur. Nothing on screen looks covered |
 
 Use Mask unless you have a reason not to. Blur keeps the shape of the data, which reads more naturally on video. See [Mask, blur or hide](../docs.md#mask-blur-or-hide-which-style-should-i-use).
 

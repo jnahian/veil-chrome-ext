@@ -84,6 +84,7 @@ Veil skips version numbers, years, percentages and phone numbers. It also skips 
 | Mask (default) | Solid grey bar over the match | No. Uses Chrome's CSS Highlight API, so it's safe on React and Vue sites |
 | Hide | Match is invisible, space kept | No |
 | Blur | Blurred | Yes. Each match is wrapped in a `<veil-money>` tag, which can occasionally upset framework-rendered pages |
+| Fake | A made-up value of the same shape: `$1,240.50` becomes an amount such as `$8,312.07` | Yes, in the same way as Blur. A matching input is masked instead |
 
 **Controls:**
 - **Alt+Shift+M** shows the hidden data on the current tab. Press it again to hide it.

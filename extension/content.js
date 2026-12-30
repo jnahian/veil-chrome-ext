@@ -1064,7 +1064,7 @@
 
   // ---------------------------------------------------------------------------
   // Sensitive data mode: find amounts, emails, phone numbers and similar data
-  // on the page and mask, blur or hide them. Stored under money:<host>, with
+  // on the page and mask, blur, hide or replace them. Stored under money:<host>, with
   // the settings for all sites under money:*. A site's own values win, and a
   // site stores only the values it changed.
   // ---------------------------------------------------------------------------
@@ -1086,6 +1086,23 @@
   const nodeRanges = new Map(); // Text node or Element -> Range[]
   const moneyEls = new Set();   // elements and inputs carrying data-veil-money
   const MATTR = 'data-veil-money';
+  const fakes = new WeakMap();  // veil-money wrapper -> { orig, fake }, in the Fake style
+  // Blur and Fake wrap each match in a veil-money element. Mask and Hide use a highlight.
+  const wraps = () => money.style === 'blur' || money.style === 'fake';
+
+  // Swaps a wrapper's text for its placeholder, unless the data is being shown.
+  function setFake(w, type) {
+    const orig = w.textContent;
+    const f = { orig, fake: VeilDetect.fake(type, orig) };
+    fakes.set(w, f);
+    if (!moneyRevealed) w.textContent = f.fake;
+  }
+
+  function unwrap(w) {
+    const f = fakes.get(w);
+    if (f) w.textContent = f.orig;
+    w.replaceWith(...w.childNodes);
+  }
 
   const { FULL_RE, PART_RE, WORDS: MONEY_WORDS, BARE_NUM_RE, PURE_BARE_RE } = VeilDetect.money;
   const BASE_SKIP = 'script,style,noscript,textarea,template,title,veil-money,#veil-ui-host,[contenteditable="plaintext-only"]';
@@ -1095,7 +1112,7 @@
 
   function normalizeMoney(v) {
     const m = { ...MONEY_DEFAULTS, ...(v || {}) };
-    if (!['mask', 'blur', 'hide'].includes(m.style)) m.style = 'mask';
+    if (!['mask', 'blur', 'hide', 'fake'].includes(m.style)) m.style = 'mask';
     if (!HAS_HL) m.style = 'blur';
     m.excludes = Array.isArray(m.excludes) ? m.excludes : [];
     m.types = Array.isArray(m.types) ? m.types.filter((t) => VeilDetect.TYPES.includes(t)) : ['money'];
@@ -1123,6 +1140,8 @@ veil-money:hover,[${MATTR}]:hover{filter:none!important}` : '';
       return `veil-money,[${MATTR}]{filter:blur(${b}px)!important;transition:filter .15s ease!important}
 veil-money{display:inline-block!important}${hover}`;
     }
+    // Fake replaces the text itself. An input keeps its value, so it is masked.
+    if (money.style === 'fake') return `input[${MATTR}]{-webkit-text-security:disc!important}`;
     const bg = money.style === 'mask' ? 'rgba(106,113,144,.6)' : 'transparent';
     const input = money.style === 'mask' ? '-webkit-text-security:disc!important' : 'color:transparent!important';
     return `::highlight(veil-money){color:transparent;background-color:${bg};text-shadow:none;text-decoration-color:transparent}
@@ -1156,7 +1175,19 @@ input[${MATTR}]{${input}}`;
     if (moneyEls.has(el)) return;
     moneyEls.add(el);
     el.setAttribute(MATTR, '');
-    if (money.style !== 'blur' && moneyHL) {
+    if (money.style === 'fake') {
+      // The amount is split across elements, so each part gets new digits.
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        if (!/\d/.test(n.data) || n.parentElement.closest('veil-money')) continue;
+        const w = document.createElement('veil-money');
+        n.replaceWith(w);
+        w.append(n);
+        setFake(w, 'money');
+      }
+    } else if (money.style !== 'blur' && moneyHL) {
       const r = document.createRange();
       r.selectNodeContents(el);
       addRanges(el, [r]);
@@ -1167,6 +1198,7 @@ input[${MATTR}]{${input}}`;
     moneyEls.delete(el);
     el.removeAttribute(MATTR);
     clearKey(el);
+    if (money.style === 'fake') el.querySelectorAll('veil-money').forEach(unwrap);
   }
 
   function labelHasMoney(inp) {
@@ -1238,12 +1270,15 @@ input[${MATTR}]{${input}}`;
     if (!inCode && money.bare && money.types.includes('money')) bareSpans(node, text, spans);
 
     if (spans.length) {
-      if (money.style === 'blur') {
+      if (wraps()) {
         for (let i = spans.length - 1; i >= 0; i--) {
           const r = document.createRange();
           r.setStart(node, spans[i][0]);
           r.setEnd(node, spans[i][1]);
-          try { r.surroundContents(document.createElement('veil-money')); } catch {}
+          const w = document.createElement('veil-money');
+          try { r.surroundContents(w); } catch { continue; }
+          // A plain number next to a word like Total has no type.
+          if (money.style === 'fake') setFake(w, spans[i][2] || 'money');
         }
       } else {
         addRanges(node, spans.map(([s, e]) => {
@@ -1324,7 +1359,7 @@ input[${MATTR}]{${input}}`;
     nodeRanges.clear();
     for (const el of moneyEls) el.removeAttribute(MATTR);
     moneyEls.clear();
-    for (const w of document.querySelectorAll('veil-money')) w.replaceWith(...w.childNodes);
+    document.querySelectorAll('veil-money').forEach(unwrap);
     if (moneyStyle) moneyStyle.textContent = '';
   }
 
@@ -1337,7 +1372,7 @@ input[${MATTR}]{${input}}`;
     if (!money.enabled || paused) return;
     buildMatchers();
     if (matcher.empty) return;
-    if (HAS_HL && money.style !== 'blur') {
+    if (HAS_HL && !wraps()) {
       moneyHL = new Highlight();
       CSS.highlights.set('veil-money', moneyHL);
     }
@@ -1357,6 +1392,10 @@ input[${MATTR}]{${input}}`;
     }
     moneyRevealed = !moneyRevealed;
     renderMoneyCSS();
+    for (const w of document.querySelectorAll('veil-money')) {
+      const f = fakes.get(w);
+      if (f) w.textContent = moneyRevealed ? f.orig : f.fake;
+    }
     ensureUI();
     toast(moneyRevealed ? 'Hidden data shown. Press the shortcut again to hide it.' : 'Data hidden again');
   }

@@ -16,7 +16,7 @@ Use this to cover money, emails, card numbers and other data that has a known fo
 1. Open the site you plan to share.
 2. Click the Veil icon and turn on **Hide sensitive data on this site**.
 3. Under **What to hide**, select the types. Money is selected to start with.
-4. Choose a style: **Mask**, **Blur** or **Hide**.
+4. Choose a style: **Mask**, **Blur**, **Hide** or **Fake**.
 
 Veil covers every match on the site's pages, including matches that load later. The setting applies to the whole site, and each selected type shows as a row under **Sensitive data** in the popup. Delete a row to stop hiding that type.
 
@@ -61,8 +61,11 @@ The custom box takes one entry per line. A plain entry matches that text, and ca
 | Mask (default) | A solid grey bar over the match | No. It uses Chrome's CSS Highlight API, so it is safe on React and Vue sites |
 | Hide | The match is invisible, and its space is kept | No |
 | Blur | The match is blurred | Yes. Each match is wrapped in a `<veil-money>` element, which can occasionally upset pages built with a framework |
+| Fake | A made-up value of the same shape replaces the match: `$1,240.50` becomes an amount such as `$8,312.07` | Yes, in the same way as Blur |
 
 Use Mask unless you have a reason not to. With Blur you can also turn on **Show hidden data clearly while I hover over it**. That setting is off by default.
+
+Use Fake for demo recordings and screenshots that should look real. A value always gets the same placeholder, so a repeated amount stays the same everywhere. Each placeholder is random, so totals no longer add up. A matching input is masked instead, because its value must not change. The shortcut shows the original data, as with the other styles.
 
 ### How do I see the hidden data again?
 
