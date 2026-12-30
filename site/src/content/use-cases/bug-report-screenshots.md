@@ -42,7 +42,7 @@ Select every type the page shows. For a bug report, the usual ones are:
 | Type | Why |
 |---|---|
 | Emails | Your own and your customers' addresses |
-| IP addresses | Server and webhook addresses in settings or logs (IPv4 only) |
+| IP addresses | Server and webhook addresses in settings or logs |
 | Card numbers | Test or real cards in a checkout; they must pass the Luhn checksum |
 | Money | Balances and revenue on a dashboard |
 

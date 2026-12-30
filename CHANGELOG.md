@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- IPv6 addresses, including the compressed `::` form, are now covered by the **IP addresses** type.
+- A **Crypto wallet addresses** type for Bitcoin addresses (checked with their checksum) and Ethereum addresses.
+- A **UUIDs** type.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

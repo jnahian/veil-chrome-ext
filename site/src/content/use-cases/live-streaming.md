@@ -26,7 +26,7 @@ Turn on **Hide sensitive data on this site** for each site you show, and select 
 | What leaks | Where it shows up | What to select in Veil |
 |---|---|---|
 | Your email address | Account menus, settings, inboxes | **Emails** |
-| Server IP addresses | Hosting dashboards, logs, DNS settings | **IP addresses** (IPv4 only) |
+| Server IP addresses | Hosting dashboards, logs, DNS settings | **IP addresses** |
 | API keys and tokens | Developer consoles, `.env` files in a web editor | **API keys and tokens** |
 | Card numbers | Checkout and billing pages | **Card numbers** |
 | Phone numbers | Profiles and order pages | **Phone numbers** |
