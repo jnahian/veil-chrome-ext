@@ -84,6 +84,62 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Open shadow roots. A page's CSS, queries and observers stop at a shadow
+  // root, so Veil keeps a list of the open ones and works in each of them.
+  // Closed roots cannot be reached.
+  // ---------------------------------------------------------------------------
+  const shadowRoots = new Set();
+  const OBSERVE = { childList: true, subtree: true, characterData: true };
+  const allRoots = () => [document, ...shadowRoots];
+  const everywhere = (sel) => allRoots().flatMap((r) => [...r.querySelectorAll(sel)]);
+  // Custom elements that have no definition yet. One that is defined later gets
+  // its shadow root without any change to the page that an observer could see.
+  const undefinedEls = new Set();
+  let undefinedTimer = null;
+
+  function discover(node) {
+    if (![1, 9, 11].includes(node.nodeType)) return;
+    const els = [...node.querySelectorAll('*')];
+    if (node.nodeType === 1) els.unshift(node);
+    for (const el of els) {
+      const sr = el.shadowRoot;
+      if (!sr) {
+        if (el.localName.includes('-') && el.matches(':not(:defined)')) undefinedEls.add(el);
+        continue;
+      }
+      if (shadowRoots.has(sr) || el.id === UI_ID) continue;
+      shadowRoots.add(sr);
+      pageObserver.observe(sr, OBSERVE);
+      moneyInRoot(sr);
+      discover(sr);
+      schedule();
+    }
+    if (undefinedEls.size && !undefinedTimer) {
+      undefinedTimer = setInterval(() => {
+        for (const el of undefinedEls) {
+          if (el.isConnected && el.matches(':not(:defined)')) continue;
+          undefinedEls.delete(el);
+          if (el.isConnected) discover(el);
+        }
+        if (!undefinedEls.size) { clearInterval(undefinedTimer); undefinedTimer = null; }
+      }, 1000);
+    }
+  }
+
+  // One style element per root, added again if the page removes it.
+  function setRootStyle(map, r, id, css) {
+    let el = map.get(r);
+    if (!el) {
+      if (!css) return;
+      el = document.createElement('style');
+      el.id = id;
+      map.set(r, el);
+    }
+    if (el.getRootNode() !== r) (r === document ? document.head || document.documentElement : r).appendChild(el);
+    if (el.textContent !== css) el.textContent = css;
+  }
+
+  // ---------------------------------------------------------------------------
   // Selector generation
   // ---------------------------------------------------------------------------
   const GENERATED_CLASS = [
@@ -101,11 +157,12 @@
     !/^(hover|active|focus|focused|selected|open|is-|has-)/.test(c);
   const cssStr = (v) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\a ');
 
-  function unique(sel) {
-    try { return document.querySelectorAll(sel).length === 1; } catch { return false; }
-  }
-
+  // A selector is unique within the element's own root: the document or a shadow root.
   function buildSelector(el) {
+    const root = el.getRootNode();
+    const unique = (sel) => {
+      try { return root.querySelectorAll(sel).length === 1; } catch { return false; }
+    };
     const tag = el.tagName.toLowerCase();
     if (stableId(el.id) && unique('#' + CSS.escape(el.id))) return '#' + CSS.escape(el.id);
 
@@ -149,9 +206,26 @@
     return parts.join(' > ');
   }
 
-  function queryAll(sel) {
-    try { return [...document.querySelectorAll(sel)]; } catch { return []; }
+  function queryAll(sel, root = document) {
+    try { return [...root.querySelectorAll(sel)]; } catch { return []; }
   }
+
+  // A selector for each shadow host around the element, outermost first.
+  // Undefined for an element in the page itself.
+  function hostsOf(el) {
+    const hosts = [];
+    for (let root = el.getRootNode(); root.host; root = root.host.getRootNode()) hosts.unshift(buildSelector(root.host));
+    return hosts.length ? hosts : undefined;
+  }
+
+  // The roots that a rule works in: the document, or the shadow roots that its hosts lead to.
+  function rootsOf(r) {
+    let list = [document];
+    for (const h of r.hosts || []) list = list.flatMap((root) => queryAll(h, root)).map((el) => el.shadowRoot).filter(Boolean);
+    return list;
+  }
+  const ruleAll = (r) => rootsOf(r).flatMap((root) => queryAll(r.selector, root));
+  const ruleFirst = (r) => ruleAll(r)[0] || null;
 
   // A selector for the element and every element like it: the same cell in each
   // row, the same part of each card. It is the element's path without the position
@@ -181,10 +255,11 @@
       return part;
     });
     // The shortest path that still matches the same elements as the whole path.
-    const whole = queryAll(parts.slice().reverse().join(' > ')).length;
+    const root = el.getRootNode();
+    const whole = queryAll(parts.slice().reverse().join(' > '), root).length;
     for (let i = path.indexOf(repeated) + 1; i <= parts.length; i++) {
       const sel = parts.slice(0, i).reverse().join(' > ');
-      if (queryAll(sel).length === whole) return whole > 1 ? sel : null;
+      if (queryAll(sel, root).length === whole) return whole > 1 ? sel : null;
     }
     return null;
   }
@@ -253,14 +328,22 @@
   function renderCSS() {
     ensureStyles();
     const act = activeRules();
-    styleEl.textContent = act.filter((r) => r.action !== 'text').map(ruleCSS).join('\n');
+    styleEl.textContent = act.filter((r) => r.action !== 'text' && !r.hosts).map(ruleCSS).join('\n');
+    renderRootCSS();
     if (!IN_FRAME && alive()) {
       try { chrome.runtime.sendMessage({ type: 'veil:count', n: pageRules().length }).catch(() => {}); } catch {}
     }
   }
 
-  function queryFirst(sel) {
-    try { return document.querySelector(sel); } catch { return null; }
+  // The CSS of rules for elements inside shadow roots goes into each of those roots.
+  const ruleStyles = new Map(); // shadow root -> its style element
+  function renderRootCSS() {
+    const css = new Map();
+    for (const r of activeRules()) {
+      if (r.action === 'text' || !r.hosts) continue;
+      for (const root of rootsOf(r)) css.set(root, (css.get(root) || '') + ruleCSS(r) + '\n');
+    }
+    for (const root of new Set([...ruleStyles.keys(), ...css.keys()])) setRootStyle(ruleStyles, root, 'veil-rules', css.get(root) || '');
   }
 
   // Fallback when the selector no longer matches: find the smallest element
@@ -269,7 +352,7 @@
     if (!r.fingerprint || r.fingerprint.length < 3) return null;
     let best = null;
     let bestLen = Infinity;
-    for (const c of document.getElementsByTagName(r.tag || '*')) {
+    for (const c of rootsOf(r).flatMap((root) => queryAll(r.tag || '*', root))) {
       if (c.id === UI_ID) continue;
       const t = norm(c.textContent);
       if (t.length < bestLen && t.startsWith(r.fingerprint)) {
@@ -286,6 +369,7 @@
 
   function applyDom() {
     const act = activeRules();
+    renderRootCSS(); // a shadow host can arrive after its rule
 
     const ok = new Set(); // rules that found an element
 
@@ -293,14 +377,14 @@
     const marks = new Map();
     for (const r of act) {
       if (r.action === 'text') continue;
-      if (queryFirst(r.selector)) { ok.add(r.id); continue; }
+      if (ruleFirst(r)) { ok.add(r.id); continue; }
       const el = byFingerprint(r);
       if (!el) continue;
       ok.add(r.id);
       if (!marks.has(el)) marks.set(el, []);
       marks.get(el).push(r.id);
     }
-    for (const el of document.querySelectorAll(`[${ATTR}]`)) {
+    for (const el of everywhere(`[${ATTR}]`)) {
       if (!marks.has(el)) el.removeAttribute(ATTR);
     }
     for (const [el, ids] of marks) {
@@ -314,7 +398,7 @@
       if (r.action !== 'text' || r.all) continue;
       want.add(r.id);
       let rec = textApplied.get(r.id);
-      let el = queryFirst(r.selector);
+      let el = ruleFirst(r);
       if (!el && rec && rec.el.isConnected) el = rec.el;
       if (!el) el = byFingerprint(r);
 
@@ -346,7 +430,7 @@
     const keep = new Set();
     for (const r of act) {
       if (r.action !== 'text' || !r.all) continue;
-      for (const el of queryAll(r.selector)) {
+      for (const el of ruleAll(r)) {
         keep.add(el);
         ok.add(r.id);
         if (editing && editing.el === el) continue;
@@ -391,6 +475,8 @@
       } else if (!styleEl || !styleEl.isConnected) {
         ensureStyles();
       }
+      for (const sr of shadowRoots) if (!sr.host.isConnected) shadowRoots.delete(sr);
+      if (moneyOn) renderMoneyCSS(); // a page can empty a shadow root, and Veil's style with it
       applyDom();
     }, 60);
   }
@@ -600,6 +686,10 @@
   let downStack = [];
   const BLOCKED = ['mousedown', 'mouseup', 'click', 'dblclick', 'pointerdown', 'pointerup', 'auxclick', 'contextmenu', 'touchstart'];
 
+  // Parent and child for the arrow keys, which also step across a shadow root.
+  const parentOf = (el) => el.parentElement || el.getRootNode().host || null;
+  const childOf = (el) => el.firstElementChild || el.shadowRoot?.firstElementChild || null;
+
   // With the id of a rule, the picked element becomes that rule's element.
   let retargetId = null;
   function startPicker(retarget) {
@@ -640,7 +730,13 @@
 
   function onPickMove(e) {
     if (inUI(e)) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
+    let el = document.elementFromPoint(e.clientX, e.clientY);
+    // elementFromPoint stops at a shadow host, so ask each open root in turn.
+    while (el && el !== host && el.shadowRoot) {
+      const inner = el.shadowRoot.elementFromPoint(e.clientX, e.clientY);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
     if (!el || el === host || el === document.documentElement || el === pointerEl) return;
     pointerEl = el;
     // The frame's own picker highlights what is inside it.
@@ -669,7 +765,7 @@
     e.stopImmediatePropagation();
     if (e.type === 'contextmenu') { stopPicker(); return; }
     if (e.type === 'click' && e.button === 0) {
-      const el = hovered || e.target;
+      const el = hovered || e.composedPath()[0];
       if (el && el.nodeType === 1) openPanel(el);
     }
   }
@@ -682,10 +778,10 @@
     if (e.key === 'Escape') return stopPicker();
     if (!hovered) return;
     if (e.key === 'ArrowUp') {
-      const p = hovered.parentElement;
+      const p = parentOf(hovered);
       if (p && p !== document.documentElement) { downStack.push(hovered); hovered = p; }
     } else if (e.key === 'ArrowDown') {
-      hovered = downStack.pop() || hovered.firstElementChild || hovered;
+      hovered = downStack.pop() || childOf(hovered) || hovered;
     } else if (e.key === 'Enter') {
       return openPanel(hovered);
     }
@@ -768,11 +864,11 @@
     panelAll = false;
     const all = p.querySelector('[data-all]');
     all.hidden = !panelGroup;
-    if (panelGroup) all.textContent = `All ${queryAll(panelGroup).length} elements like this`;
+    if (panelGroup) all.textContent = `All ${queryAll(panelGroup, el.getRootNode()).length} elements like this`;
     all.onclick = () => {
       panelAll = !panelAll;
       all.setAttribute('aria-pressed', String(panelAll));
-      showGroup(panelAll ? panelGroup : null);
+      showGroup(panelAll ? panelGroup : null, el.getRootNode());
     };
     const pattern = p.querySelector('[data-pattern]');
     pattern.value = panelPattern;
@@ -815,14 +911,14 @@
     });
 
     p.querySelector('[data-nav="up"]').onclick = () => {
-      const parent = el.parentElement;
+      const parent = parentOf(el);
       if (parent && parent !== document.documentElement) {
         panelStack.push(el);
         openPanel(parent, true);
       }
     };
     p.querySelector('[data-nav="down"]').onclick = () => {
-      const child = panelStack.pop() || el.firstElementChild;
+      const child = panelStack.pop() || childOf(el);
       if (child) openPanel(child, true);
     };
 
@@ -838,13 +934,13 @@
 
   // Outlines every element that the group selector matches, while the panel is open.
   let groupStyle = null;
-  function showGroup(sel) {
+  function showGroup(sel, root) {
     groupStyle?.remove();
     groupStyle = null;
     if (!sel) return;
     groupStyle = document.createElement('style');
     groupStyle.textContent = `${sel}{outline:2px solid #0F766E!important;outline-offset:1px!important}`;
-    (document.head || document.documentElement).appendChild(groupStyle);
+    (root.host ? root : document.head || document.documentElement).appendChild(groupStyle);
   }
 
   function closePanel() {
@@ -887,6 +983,7 @@
       action,
       selector: panelAll ? panelGroup : selector || buildSelector(el),
       all: panelAll || undefined,
+      hosts: hostsOf(el),
       tag: el.tagName.toLowerCase(),
       // A group rule has no single text to find its element by.
       fingerprint: panelAll ? '' : fingerprint ?? norm(el.textContent).slice(0, 80),
@@ -1007,7 +1104,7 @@
     let i = list.findIndex((r) => r.id === rule.id);
     if (i < 0) {
       i = list.findIndex((r) =>
-        r.selector === rule.selector && r.action === rule.action && r.scope === rule.scope && r.frame === rule.frame &&
+        r.selector === rule.selector && String(r.hosts) === String(rule.hosts) && r.action === rule.action && r.scope === rule.scope && r.frame === rule.frame &&
         (r.scope === 'site' || (r.scope === 'pattern' ? r.pattern === rule.pattern : r.page === rule.page)));
     }
     if (i >= 0) {
@@ -1034,6 +1131,7 @@
       ...old,
       selector: group || buildSelector(el),
       all: group ? true : undefined,
+      hosts: hostsOf(el),
       tag: el.tagName.toLowerCase(),
       fingerprint: group ? '' : norm(el.textContent).slice(0, 80),
       label: describe(el),
@@ -1042,8 +1140,8 @@
   }
 
   function findElementForRule(r) {
-    return queryFirst(r.selector) ||
-      document.querySelector(`[${ATTR}~="${r.id}"]`) ||
+    return ruleFirst(r) ||
+      everywhere(`[${ATTR}~="${r.id}"]`)[0] ||
       (textApplied.get(r.id)?.el?.isConnected ? textApplied.get(r.id).el : null) ||
       byFingerprint(r);
   }
@@ -1078,7 +1176,8 @@
   const MONEY_DEFAULTS = { enabled: false, style: 'mask', bare: false, blur: 6, hoverReveal: false, excludes: [], types: ['money'], custom: [] };
   let money = { ...MONEY_DEFAULTS };
   let moneyRevealed = false;
-  let moneyStyle = null;
+  const moneyStyles = new Map(); // document or shadow root -> its style element
+  let moneyOn = false;
   let moneyObserver = null;
   let moneyHL = null;
   let skipSel = '';
@@ -1151,12 +1250,22 @@ input[${MATTR}]{${input}}`;
   }
 
   function renderMoneyCSS() {
-    if (!moneyStyle) {
-      moneyStyle = document.createElement('style');
-      moneyStyle.id = 'veil-money';
-    }
-    if (!moneyStyle.isConnected) (document.head || document.documentElement).appendChild(moneyStyle);
-    moneyStyle.textContent = moneyCSS();
+    const css = moneyCSS();
+    for (const r of allRoots()) setRootStyle(moneyStyles, r, 'veil-money', css);
+  }
+
+  // True when the element, or a shadow host around it, is one that the scan skips.
+  function skipped(el) {
+    for (let n = el; n; n = n.getRootNode().host) if (n.closest(skipSel)) return true;
+    return false;
+  }
+
+  // Starts the scan in a shadow root that was found after the scan began.
+  function moneyInRoot(sr) {
+    if (!moneyOn) return;
+    moneyObserver.observe(sr, OBSERVE);
+    renderMoneyCSS();
+    scanTree(sr);
   }
 
   function addRanges(key, ranges) {
@@ -1213,7 +1322,7 @@ input[${MATTR}]{${input}}`;
     const t = (inp.getAttribute('type') || 'text').toLowerCase();
     if (!['text', 'number', 'tel', 'search', 'email'].includes(t)) return;
     const v = String(inp.value || '').trim();
-    const isMoney = !inp.closest(skipSel) && !!v && (
+    const isMoney = !skipped(inp) && !!v && (
       (money.types.includes('money') && /^[-−]?\d[\d,.]*$/.test(v) && labelHasMoney(inp)) ||
       matcher.find(v).some(([s, e]) => s === 0 && e === v.length));
     if (isMoney && !moneyEls.has(inp)) { moneyEls.add(inp); inp.setAttribute(MATTR, ''); }
@@ -1257,8 +1366,9 @@ input[${MATTR}]{${input}}`;
     clearKey(node);
     const text = node.data;
     if (!text || text.length > 5000 || !matcher.test(text)) return;
-    const parent = node.parentElement;
-    if (!parent || parent.closest(skipSel)) return;
+    // Text right under a shadow root has no parent element, so its host stands in.
+    const parent = node.parentElement || node.getRootNode().host;
+    if (!parent || skipped(parent)) return;
     const inCode = !!parent.closest(CODE_SEL);
     if (inCode && !codeMatcher.test(text)) return;
 
@@ -1309,9 +1419,10 @@ input[${MATTR}]{${input}}`;
     if (root.nodeType === 3) return scanText(root);
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     if (root.nodeType === 1) {
-      if (root.closest(skipSel)) return;
+      if (skipped(root)) return;
       if (root.tagName === 'INPUT') return scanInput(root);
     }
+    if (root.host && skipped(root.host)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: (n) => (matcher.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
     });
@@ -1361,12 +1472,14 @@ input[${MATTR}]{${input}}`;
     nodeRanges.clear();
     for (const el of moneyEls) el.removeAttribute(MATTR);
     moneyEls.clear();
-    document.querySelectorAll('veil-money').forEach(unwrap);
-    if (moneyStyle) moneyStyle.textContent = '';
+    everywhere('veil-money').forEach(unwrap);
+    for (const el of moneyStyles.values()) el.textContent = '';
+    moneyOn = false;
   }
 
   function fullMoneyScan() {
-    if (money.enabled && !paused && !matcher.empty) scanTree(document.body || document.documentElement);
+    if (!money.enabled || paused || matcher.empty) return;
+    for (const r of allRoots()) scanTree(r === document ? document.body || document.documentElement : r);
   }
 
   function startMoney() {
@@ -1378,10 +1491,11 @@ input[${MATTR}]{${input}}`;
       moneyHL = new Highlight();
       CSS.highlights.set('veil-money', moneyHL);
     }
+    moneyOn = true;
     renderMoneyCSS();
     fullMoneyScan();
     if (!moneyObserver) moneyObserver = new MutationObserver(onMoneyMutations);
-    moneyObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    for (const r of allRoots()) moneyObserver.observe(r === document ? document.documentElement : r, OBSERVE);
     addEventListener('input', onMoneyInput, true);
     addEventListener('change', onMoneyInput, true);
   }
@@ -1394,7 +1508,7 @@ input[${MATTR}]{${input}}`;
     }
     moneyRevealed = !moneyRevealed;
     renderMoneyCSS();
-    for (const w of document.querySelectorAll('veil-money')) {
+    for (const w of everywhere('veil-money')) {
       const f = fakes.get(w);
       if (f) w.textContent = moneyRevealed ? f.orig : f.fake;
     }
@@ -1489,16 +1603,21 @@ input[${MATTR}]{${input}}`;
     moneySite = d[MKEY];
     moneyAll = d[AKEY];
     money = mergeMoney();
+    discover(document);
     applyAll();
     if (money.enabled) startMoney();
   });
 
-  const pageObserver = new MutationObserver(schedule);
-  pageObserver.observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true,
+  const pageObserver = new MutationObserver((records) => {
+    for (const rec of records) rec.addedNodes.forEach(discover);
+    schedule();
   });
+  pageObserver.observe(document.documentElement, OBSERVE);
+  const discoverAll = () => discover(document);
   addEventListener('popstate', schedule);
   addEventListener('DOMContentLoaded', schedule);
+  addEventListener('DOMContentLoaded', discoverAll);
+  addEventListener('load', discoverAll);
 
   document.addEventListener('veil:takeover', () => {
     cancelEdit();
@@ -1511,6 +1630,9 @@ input[${MATTR}]{${input}}`;
     clearTimeout(timer);
     removeEventListener('popstate', schedule);
     removeEventListener('DOMContentLoaded', schedule);
-    for (const el of [styleEl, staticStyle, moneyStyle, host]) el?.remove();
+    removeEventListener('DOMContentLoaded', discoverAll);
+    removeEventListener('load', discoverAll);
+    clearInterval(undefinedTimer);
+    for (const el of [styleEl, staticStyle, ...moneyStyles.values(), ...ruleStyles.values(), host]) el?.remove();
   }, { once: true });
 })();

@@ -45,7 +45,7 @@ To hide something without a fixed format, such as a name, a photo or a whole pan
 
 ## What can Veil not cover in a recording?
 
-Veil cannot reach charts drawn on a `<canvas>`, images, other sites' shadow DOM components, or text with a gradient fill. Pick the whole panel that holds the chart or image, and blur or hide the panel instead. See [Known limits](../docs.md#known-limits).
+Veil cannot reach charts drawn on a `<canvas>`, images, closed shadow DOM components, or text with a gradient fill. Pick the whole panel that holds the chart or image, and blur or hide the panel instead. See [Known limits](../docs.md#known-limits).
 
 ## Get Veil
 

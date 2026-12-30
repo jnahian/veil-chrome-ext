@@ -93,7 +93,7 @@ Veil skips version numbers, years, percentages and phone numbers. It also skips 
 
 **Won't be caught:**
 - Data drawn inside `<canvas>` (many chart libraries) or in images.
-- Data inside other sites' shadow DOM components.
+- Data inside closed shadow DOM components. Open ones are covered.
 - Text styled with gradient fills, which the mask can't cover.
 - Numbers with no currency, when the plain-number setting is off.
 - Data already on screen before the first scan. The scan starts early, but a brief flash is possible on slow pages.
