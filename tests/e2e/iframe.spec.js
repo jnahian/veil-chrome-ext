@@ -118,7 +118,8 @@ test('opening Hide in a small iframe brings its choices into view', async ({ pag
 
   await expect(frame.getByRole('button', { name: /Hide and keep the space/ })).toBeInViewport({ ratio: 1 });
   // The two choices are taller than a frame this small, so the second shows in part.
-  await expect(frame.getByRole('button', { name: /Remove from the layout/ })).toBeInViewport({ ratio: 0.5 });
+  // How much depends on the font, which wraps the text differently on each system.
+  await expect(frame.getByRole('button', { name: /Remove from the layout/ })).toBeInViewport();
 });
 
 test('pressing Escape stops the picker in every frame', async ({ page, worker }) => {
